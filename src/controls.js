@@ -10,7 +10,7 @@ export class Controls {
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(n, e => { this.ptr.delete(e.pointerId); sync(); });
     pad.addEventListener('contextmenu', e => e.preventDefault());
     const M = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
-    addEventListener('keydown', e => { const k = M[e.code]; if (k && this.enabled) { this.keys[k] = true; sync(); e.preventDefault(); } }); addEventListener('keyup', e => { const k = M[e.code]; if (k) { this.keys[k] = false; sync(); } });
+    addEventListener('keydown', e => { if (e.code === 'Space' && this.enabled) { e.preventDefault(); document.activeElement?.blur(); if (!e.repeat) this.onMeow?.(); return; } const k = M[e.code]; if (k && this.enabled) { this.keys[k] = true; sync(); e.preventDefault(); } }); addEventListener('keyup', e => { const k = M[e.code]; if (k) { this.keys[k] = false; sync(); } });
     let id = null, sx = 0, sy = 0; canvas.addEventListener('pointerdown', e => { if (!this.enabled || id !== null) return; id = e.pointerId; sx = e.clientX; sy = e.clientY; this.look.on = true; canvas.setPointerCapture(id); }); canvas.addEventListener('pointermove', e => { if (e.pointerId !== id) return; this.look.x = Math.max(-1.3, Math.min(1.3, (e.clientX - sx) / 140)); this.look.y = Math.max(-.5, Math.min(1, (e.clientY - sy) / 200)); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(n, e => { if (e.pointerId === id) { id = null; this.look.on = false; this.look.x = this.look.y = 0; } });
     addEventListener('blur', () => this.clear());
   }

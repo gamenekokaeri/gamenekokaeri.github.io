@@ -49,6 +49,8 @@ const OUTFITS = [
   () => ({ skirt: pick(['#27304a', '#7a3542', '#4e5d4a', '#c7a15a']), top: pick(['#f2eee4', '#d9a0a6', '#a9bfca', '#e6cf98']), shoe: pick(['#2a1a14', '#8d3b34', '#e8ddc8']), sole: '#2a1c16', sock: pick(['#f2efe8', '#1f2330', null]), bag: pick(['#b0683c', '#e9dcc3', '#4a2b33']) }), // 裙裝
 ];
 
+function heartTex() { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.beginPath(); x.moveTo(32, 56); x.bezierCurveTo(-8, 30, 8, 4, 32, 20); x.bezierCurveTo(56, 4, 72, 30, 32, 56); x.fillStyle = '#ff6f86'; x.fill(); x.lineWidth = 4; x.strokeStyle = '#fff3dc'; x.stroke(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+
 export class People {
   constructor(scene, mats, colliders, audio) {
     this.col = colliders; this.audio = audio; this.list = []; this.group = new THREE.Group(); scene.add(this.group);
@@ -56,6 +58,7 @@ export class People {
     const cloth = new THREE.MeshLambertMaterial({ map: mats.textures.cloth, side: THREE.DoubleSide }), skin = new THREE.MeshLambertMaterial({}), face = new THREE.MeshLambertMaterial({ vertexColors: true }), shoe = new THREE.MeshStandardMaterial({ roughness: .42, envMap: mats.paint.envMap, envMapIntensity: .6 });
     for (const k in g) { const m = new THREE.InstancedMesh(g[k], ['shoe', 'sole', 'bag'].includes(k) ? shoe : k === 'head' ? face : ['bare', 'hair', 'hand'].includes(k) ? skin : cloth, n * COUNT[k]); m.frustumCulled = false; m.castShadow = !['hair', 'hand', 'sole', 'sh', 'pelvis', 'bag'].includes(k); m.receiveShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, col('#ffffff')); this.inst[k] = m; this.group.add(m); }
     { const tmp = new THREE.Group(), b = new Builder({ box() {}, circle() {}, crouch: [] }, { uv: {} }); bikeGeo(b, '#3f6fa8'); b.build(tmp, mats); this.bikes = tmp.children.map(m => { const i = new THREE.InstancedMesh(m.geometry, m.material, CFG.people.bikes); i.frustumCulled = false; i.castShadow = true; this.group.add(i); return i; }); }
+    this.hearts = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)), new THREE.PointsMaterial({ map: heartTex(), size: .34, transparent: true, alphaTest: .05, depthWrite: false })); this.hearts.frustumCulled = false; this.group.add(this.hearts);
     this.edges = [];
     for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) { if (j < 5 && this.open(i, j, i, j + 1)) this.edges.push([i, j, i, j + 1, ROADS_X[i].shop ? 3 : 1]); if (i < 3) this.edges.push([i, j, i + 1, j, 1]); }
     this.M = new THREE.Matrix4(); this.R = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.E = new THREE.Euler(); this.V = new THREE.Vector3(); this.S = new THREE.Vector3();
@@ -67,7 +70,7 @@ export class People {
   open(i, j, i2, j2) { return i !== i2 || !CLOSED.some(c => c[0] === i && Math.min(j, j2) === c[1]); }
   make(i, bike) {
     const kid = !bike && i % 9 === 8, o = OUTFITS[bike || kid ? 1 : i % 5 < 2 ? 0 : i % 5 < 4 ? 1 : 2]();
-    const p = { i, bike, o, s: kid ? rnd(.66, .78) : rnd(.93, 1.06), phase: rnd(0, 6), v0: bike ? CFG.people.bikeSpeed * rnd(.9, 1.15) : rnd(...CFG.people.speed) * (kid ? 1.15 : 1), heed: Math.random(), x: 0, z: 0, yaw: 0, stuck: 0, side: 0, pause: 0, feet: [{ x: 0, z: 0, swing: false }, { x: 0, z: 0, swing: false }], bell: 0, step: 0 };
+    const p = { i, bike, o, s: kid ? rnd(.66, .78) : rnd(.93, 1.06), phase: rnd(0, 6), v0: bike ? CFG.people.bikeSpeed * rnd(.9, 1.15) : rnd(...CFG.people.speed) * (kid ? 1.15 : 1), heed: Math.random(), x: 0, z: 0, yaw: 0, stuck: 0, side: 0, pause: 0, calm: 0, still: 0, feet: [{ x: 0, z: 0, swing: false }, { x: 0, z: 0, swing: false }], bell: 0, step: 0 };
     const set = (k, a, c) => { const m = this.inst[k]; for (let q = 0; q < COUNT[k]; q++) m.setColorAt(i * COUNT[k] + q, col(c)); void a; }, skin = pick(SKIN);
     set('thigh', 0, o.pants || skin); set('shin', 0, o.pants || skin); set('bare', 0, o.sock || skin); set('shoe', 0, o.shoe); set('sole', 0, o.sole); set('pelvis', 0, o.pants || o.skirt); set('torso', 0, o.top); set('sh', 0, o.top); set('arm', 0, o.top); set('hand', 0, skin); set('head', 0, skin); set('hair', 0, pick(HAIR)); set('skirt', 0, o.skirt || '#000000'); set('coat', 0, o.top); set('bag', 0, o.bag || '#000000');
     return p;
@@ -82,13 +85,16 @@ export class People {
       const dot = ((x - px) * fx + (z - pz) * fz) / d, s = (initial ? 0 : -dot * 10 + d * .2) + Math.random() * 4; if (s > score) { score = s; best = [e, x, z]; }
     }
     if (!best) { p.off = true; return; }
-    p.off = false; const [e, x, z] = best, f = Math.random() < .5; p.e = f ? [e[0], e[1], e[2], e[3]] : [e[2], e[3], e[0], e[1]]; this.lane(p); const d = this.dir(p); p.x = x - d[1] * p.lane; p.z = z + d[0] * p.lane; p.yaw = Math.atan2(d[0], d[1]); p.stuck = 0; p.side = 0;
+    p.off = false; const [e, x, z] = best, f = Math.random() < .5; p.e = f ? [e[0], e[1], e[2], e[3]] : [e[2], e[3], e[0], e[1]]; this.lane(p); const d = this.dir(p); p.x = x - d[1] * p.lane; p.z = z + d[0] * p.lane; p.yaw = Math.atan2(d[0], d[1]); p.stuck = 0; p.side = 0; p.calm = p.still = 0;
   }
   dir(p) { const [a, b] = this.node(p.e[0], p.e[1]), [c, d] = this.node(p.e[2], p.e[3]), l = Math.hypot(c - a, d - b); return [(c - a) / l, (d - b) / l]; }
   lane(p) { const m = Math.max(.3, this.width(p.e) / 2 - (p.bike ? 1.7 : 1.35)); p.lane = rnd(-m, m); }
   next(p) { const [a, b, i, j] = p.e, c = []; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const I = i + di, J = j + dj; if (I < 0 || I > 3 || J < 0 || J > 5 || (I === a && J === b) || !this.open(i, j, I, J)) continue; const st = (I - i === i - a && J - j === j - b) ? 3 : 1; for (let k = 0; k < st; k++) c.push([i, j, I, J]); } p.e = pick(c); this.lane(p); }
   detour(p, lat, c, r) { // 立入禁止の円に当たったら横へよけて通り、道幅が足りなければ引き返す
     const m = this.width(p.e) / 2 - .5, s = lat < c ? -1 : 1, t = [c + s * r, c - s * r].find(v => Math.abs(v) <= m); if (t !== undefined) { p.side = t - p.lane; p.hold = 1.5; } else { p.e = [p.e[2], p.e[3], p.e[0], p.e[1]]; this.lane(p); p.side = 0; }
+  }
+  meow(x, z, r, sec, ratio) { // 声の届く範囲の人を立ち止まらせる（自転車は止まらない）
+    let n = 0; for (const p of this.list) if (!p.off && !p.bike && Math.hypot(p.x - x, p.z - z) < r && Math.random() < ratio) { p.calm = sec + rnd(0, .4); n++; } return n;
   }
   reset(px, pz, fx, fz) { for (const p of this.list) if (!p.idle) this.spawn(p, px, pz, fx, fz, true); }
 
@@ -98,6 +104,7 @@ export class People {
     for (const p of L) {
       if (p.idle) continue;
       if (p.off || Math.hypot(p.x - cat.x, p.z - cat.z) > CFG.people.despawn) { this.spawn(p, cat.x, cat.z, fx, fz); if (p.off) continue; }
+      p.still = damp(p.still, p.calm > 0 ? 1 : 0, 9, dt); if (p.calm > 0) { p.calm -= dt; p.yaw += angDiff(p.yaw, Math.atan2(cat.x - p.x, cat.z - p.z)) * Math.min(1, dt * 5); continue; } // 立ち止まって猫を見る
       const [dx, dz] = this.dir(p), [nx, nz] = this.node(p.e[2], p.e[3]), remain = (nx - p.x) * dx + (nz - p.z) * dz;
       if (remain < Math.abs(p.lane) + .5) { this.next(p); continue; }
       const ox = -dz, oz = dx, lat = (p.x - nx) * ox + (p.z - nz) * oz, want = clamp((p.lane + p.side - lat) * 1.1, -.8, .8); let hx = dx + ox * want, hz = dz + oz * want, v = p.v;
@@ -112,31 +119,32 @@ export class People {
       if (p.bike) { p.bell -= dt; if (cd < 9 && ahead > .75 && p.bell <= 0) { p.bell = 4; this.audio?.bell(clamp(1 - cd / 10, .2, 1)); } const bx = p.x + Math.sin(p.yaw) * .5, bz = p.z + Math.cos(p.yaw) * .5, ex = cat.x - bx, ez = cat.z - bz, d = Math.hypot(ex, ez); if (d < cat.r + .2) onHit(ex / (d || 1), ez / (d || 1), p); else if (cd < cat.r + .3) onHit(cx / (cd || 1), cz / (cd || 1), p); }
     }
     // 逐隻腳計：擺動緊嘅腳會踢到貓，企定嘅腳只會擋路
-    for (const p of L) { if (p.off || p.bike || Math.abs(p.x - cat.x) > 1 || Math.abs(p.z - cat.z) > 1) continue; { const ax = cat.x - p.x, az = cat.z - p.z, d = Math.hypot(ax, az); if (d < cat.r + .13 * p.s) { onHit(ax / (d || 1), az / (d || 1), p); continue; } } // 正正喺行路線上：一定會撞到
+    for (const p of L) { if (p.off || p.bike || Math.abs(p.x - cat.x) > 1 || Math.abs(p.z - cat.z) > 1) continue; { const ax = cat.x - p.x, az = cat.z - p.z, d = Math.hypot(ax, az); if (d < cat.r + .13 * p.s) { if (p.calm > 0) { const R = cat.r + .13 * p.s; cat.x = p.x + ax / (d || 1) * R; cat.z = p.z + az / (d || 1) * R; } else onHit(ax / (d || 1), az / (d || 1), p); continue; } } // 正正喺行路線上：一定會撞到
       for (const f of p.feet) { const ax = cat.x - f.x, az = cat.z - f.z, R = cat.r + .1 * p.s, d = Math.hypot(ax, az); if (d < R) { if (f.swing) onHit(ax / (d || 1), az / (d || 1), p); else { cat.x = f.x + ax / (d || 1) * R; cat.z = f.z + az / (d || 1) * R; } } } }
     this.pose(cat);
   }
 
   put(k, idx, R, x, y, z, rx, s = 1, rz = 0) { this.M.compose(this.V.set(x, y, z), this.Q.setFromEuler(this.E.set(rx, 0, rz)), this.S.set(s, s, s)).premultiply(R); this.inst[k].setMatrixAt(idx, this.M); }
   pose(cat) {
-    const R = this.R; let bi = 0;
+    const R = this.R, hp = this.hearts.geometry.attributes.position; let bi = 0, hn = 0;
     for (const p of this.list) {
       if (p.idle) continue;
       const i = p.i, o = p.o; if (p.off) { R.makeScale(0, 0, 0); for (const k in this.inst) for (let q = 0; q < COUNT[k]; q++) this.inst[k].setMatrixAt(i * COUNT[k] + q, R); if (p.bike) { for (const m of this.bikes) m.setMatrixAt(bi, R); bi++; } continue; }
       R.compose(this.V.set(p.x, 0, p.z), this.Q.setFromEuler(this.E.set(0, p.yaw, 0)), this.S.set(p.s, p.s, p.s));
       const sn = Math.sin(p.yaw), cs = Math.cos(p.yaw), legs = []; let hip = 0, hz = 0;
       if (p.bike) { for (const m of this.bikes) m.setMatrixAt(bi, R); bi++; hip = .93; hz = -.22; for (let q = 0; q < 2; q++) { const a = p.phase + q * Math.PI, fy = .34 + Math.sin(a) * .16 + .06 - hip, fz = .02 + Math.cos(a) * .16 - hz - .04, d = Math.min(L1 + L2 - .01, Math.hypot(fy, fz)), base = Math.atan2(fz, -fy), ka = Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1)), kb = Math.acos(clamp((L2 * L2 + d * d - L1 * L1) / (2 * L2 * d), -1, 1)); legs.push([base + ka, ka + kb, 0]); } }
-      else { const A = .24 + p.v * .14; for (let q = 0; q < 2; q++) { const f = p.phase + q * Math.PI, c = Math.cos(f), a = A * Math.sin(f) + .04, k = .07 + .85 * Math.pow(Math.max(0, c), 1.4); legs.push([a, k, c]); hip = Math.max(hip, L1 * Math.cos(a) + L2 * Math.cos(a - k) + FOOT); } }
+      else { const A = (.24 + p.v * .14) * (1 - p.still); for (let q = 0; q < 2; q++) { const f = p.phase + q * Math.PI, c = Math.cos(f), a = A * Math.sin(f) + .04, k = .07 + .85 * (1 - p.still) * Math.pow(Math.max(0, c), 1.4); legs.push([a, k, c]); hip = Math.max(hip, L1 * Math.cos(a) + L2 * Math.cos(a - k) + FOOT); } }
       for (let q = 0; q < 2; q++) {
         const [a, k, c] = legs[q], x = (q ? -1 : 1) * .085, ky = hip - L1 * Math.cos(a), kz = hz + L1 * Math.sin(a), ay = ky - L2 * Math.cos(a - k), az = kz + L2 * Math.sin(a - k), n = i * 2 + q, bare = !!o.skirt;
         this.put('thigh', n, R, x, hip, hz, -a, 1); this.put('shin', n, R, x, ky, kz, -(a - k), bare ? 0 : 1); this.put('bare', n, R, x, ky, kz, -(a - k), bare ? 1 : 0); const fp = p.bike ? 0 : clamp(-(a - k) * .62 - (a > .1 && c < .3 ? a * .6 : 0), -.5, .8); this.put('shoe', n, R, x, ay, az, fp); this.put('sole', n, R, x, ay, az, fp);
-        const f = p.feet[q]; f.x = p.x + (x * cs + (az + .04) * sn) * p.s; f.z = p.z + (-x * sn + (az + .04) * cs) * p.s; const sw = c > .15; if (f.swing && !sw) { const d = Math.hypot(f.x - cat.x, f.z - cat.z); if (d < 5) this.audio?.step(1 - d / 5); } f.swing = sw;
-        const lean = p.bike ? .42 : .03, ax = (q ? -1 : 1) * .205, sy = hip + .06 + .49 * Math.cos(lean), sz = hz + .49 * Math.sin(lean), aa = p.bike ? 1.12 : -Math.sin(p.phase + q * Math.PI) * (o.bag && q ? .12 : .5); this.put('arm', n, R, ax, sy, sz, -aa, 1, (q ? -1 : 1) * .06); this.put('hand', n, R, ax * 1.12, sy - .58 * Math.cos(aa), sz + .58 * Math.sin(aa), 0);
+        const f = p.feet[q]; f.x = p.x + (x * cs + (az + .04) * sn) * p.s; f.z = p.z + (-x * sn + (az + .04) * cs) * p.s; const sw = c > .15 && !(p.calm > 0); if (f.swing && !sw) { const d = Math.hypot(f.x - cat.x, f.z - cat.z); if (d < 5) this.audio?.step(1 - d / 5); } f.swing = sw;
+        const lean = p.bike ? .42 : .03, ax = (q ? -1 : 1) * .205, sy = hip + .06 + .49 * Math.cos(lean), sz = hz + .49 * Math.sin(lean), aa = p.bike ? 1.12 : -Math.sin(p.phase + q * Math.PI) * (o.bag && q ? .12 : .5) * (1 - p.still); this.put('arm', n, R, ax, sy, sz, -aa, 1, (q ? -1 : 1) * .06); this.put('hand', n, R, ax * 1.12, sy - .58 * Math.cos(aa), sz + .58 * Math.sin(aa), 0);
         if (q && !p.bike) this.put('bag', i, R, ax * 1.2, sy - .56 * Math.cos(aa), sz + .56 * Math.sin(aa), 0, o.bag ? 1 : 0);
       }
       if (p.bike) this.put('bag', i, R, 0, 0, 0, 0, 0);
-      const lean = p.bike ? .42 : .03, T = .06, cl = Math.cos(lean), sl = Math.sin(lean); this.put('pelvis', i, R, 0, hip + .02, hz, 0); this.put('torso', i, R, 0, hip + T, hz, lean); this.put('sh', i, R, 0, hip + T + .52 * cl, hz + .52 * sl, lean); this.put('head', i, R, 0, hip + T + .71 * cl, hz + .71 * sl + .02, 0); this.put('hair', i, R, 0, hip + T + .725 * cl, hz + .71 * sl + .01, 0); this.put('skirt', i, R, 0, hip + .02, hz, 0, o.skirt ? 1 : 0); this.put('coat', i, R, 0, hip + .02, hz, 0, o.coat ? 1 : 0);
+      const lean = p.bike ? .42 : .03, T = .06, cl = Math.cos(lean), sl = Math.sin(lean); this.put('pelvis', i, R, 0, hip + .02, hz, 0); this.put('torso', i, R, 0, hip + T, hz, lean); this.put('sh', i, R, 0, hip + T + .52 * cl, hz + .52 * sl, lean); this.put('head', i, R, 0, hip + T + .71 * cl, hz + .71 * sl + .02, p.still * .4); this.put('hair', i, R, 0, hip + T + .725 * cl, hz + .71 * sl + .01, p.still * .4); if (p.calm > 0) hp.setXYZ(hn++, p.x, (hip + T + 1.0) * p.s + Math.sin(p.calm * 5) * .03, p.z); this.put('skirt', i, R, 0, hip + .02, hz, 0, o.skirt ? 1 : 0); this.put('coat', i, R, 0, hip + .02, hz, 0, o.coat ? 1 : 0);
     }
+    this.hearts.geometry.setDrawRange(0, hn); hp.needsUpdate = true;
     for (const k in this.inst) this.inst[k].instanceMatrix.needsUpdate = true; for (const m of this.bikes) m.instanceMatrix.needsUpdate = true;
   }
 }
