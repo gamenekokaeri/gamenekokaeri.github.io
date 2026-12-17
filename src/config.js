@@ -11,6 +11,10 @@ export const CFG = {
     turn: 2.1,          // 轉身速度
     accel: 9,
     turnAccel: 12,
+    wallWalk: 2.4,      // 塀の上を歩く速さ
+    jumpRange: 0.95,    // この距離までの塀に飛び乗れる
+    jumpGap: 1.6,       // 塀から塀へ飛び移れるすき間
+    jumpTime: 0.42,
   },
   // 難易度。dist = 屋企までの道のり（m）、hp = 体力、peeks = 地図を見られる回数、fish = 煮干しの数
   // people = 近くにいる通行人の数、speed = 歩く速さの倍率、aware = 猫に気づいてよける人の割合

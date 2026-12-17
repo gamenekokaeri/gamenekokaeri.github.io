@@ -75,8 +75,8 @@ export function buildCity(scene, mats, atlas) {
     b.cyl('flat', -bw / 2 + .1, 0, zf + .06, .04, .04, H - .2, '#b8ad9c', { n: 6 });
     // 圍牆
     if (!opt.noFence) {
-      const fh = opt.home ? .8 : rng.pick([.95, 1.2, 1.35]), hedge = !opt.home && rng.chance(.3), g = .62, seg = (a, e) => { if (e - a < .15) return; const x = (a + e) / 2, l = e - a; if (hedge) { b.box('block', x, 0, -.12, l, .35, .16, '#a8a294', { ao: true }); for (let t = a + .25; t < e; t += .42) foliage(b, t, .72, -.14, .34, rng.pick(['#4f7d3a', '#46713a', '#5c8840'])); } else { b.box('block', x, 0, -.12, l, fh, .14, rng.pick(['#c2bcae', '#b5afa4', '#cbbfa8']), { ao: true }); b.box('flat', x, fh, -.12, l + .02, .06, .2, '#9d978b'); } b.solid(x, -.12, l, .18); };
-      seg(-w / 2 + .3, gx - g); seg(gx + g, w / 2 - .3); for (const s of [-1, 1]) b.box('block', gx + s * g, 0, -.12, .22, fh + .25, .22, '#a59d90', { ao: true }), b.solid(gx + s * g, -.12, .22, .22);
+      const fh = opt.home ? .8 : rng.pick([.95, 1.2, 1.35]), hedge = !opt.home && rng.chance(.3), top = hedge ? Infinity : fh + .06, g = .62, seg = (a, e) => { if (e - a < .15) return; const x = (a + e) / 2, l = e - a; if (hedge) { b.box('block', x, 0, -.12, l, .35, .16, '#a8a294', { ao: true }); for (let t = a + .25; t < e; t += .42) foliage(b, t, .72, -.14, .34, rng.pick(['#4f7d3a', '#46713a', '#5c8840'])); } else { b.box('block', x, 0, -.12, l, fh, .14, rng.pick(['#c2bcae', '#b5afa4', '#cbbfa8']), { ao: true }); b.box('flat', x, fh, -.12, l + .02, .06, .2, '#9d978b'); } b.solid(x, -.12, l, .18, true, top); };
+      seg(-w / 2 + .3, gx - g); seg(gx + g, w / 2 - .3); for (const s of [-1, 1]) b.box('block', gx + s * g, 0, -.12, .22, fh + .25, .22, '#a59d90', { ao: true }), b.solid(gx + s * g, -.12, .22, .22, true, top);
       if (opt.home) b.at(-1.5, 0, zf + .35, 0, () => P.pots(b, rng)); else if (rng.chance(.5)) b.at(-Math.sign(gx) * w * .3, 0, -.9, 0, () => tree(b, rng, rng.range(2.6, 4.2), rng.pick(['#5d8a3c', '#6f9448', '#b9773a'])));
     }
     return { gx, zf };
@@ -153,10 +153,10 @@ export function buildCity(scene, mats, atlas) {
       b.at(0, 0, -D + 5.6, 0, () => { b.box('block', 0, 0, -1.8, 6, .5, 4.6, '#a8a194', { ao: true }); b.box('wood', 0, .5, -2, 4.6, 2.6, 3.6, '#8c4a2c', { ao: true }); gable(4.6, 3.6, 3.1, 2.1, 1, '#3f6a5c', -2, '#e8dcc4', 'plaster'); b.box('glow', 0, .6, -.19, 1.7, 1.7, .02, '#f0b25e'); for (const x of [-.85, -.28, .28, .85]) b.box('wood', x, .6, -.17, .06, 1.7, .04, '#5a2c1a'); b.box('wood', 0, .5, .15, 1.2, .5, .4, '#6b4128'); b.ball('paint', 0, 2.5, .2, .16, '#e0a93a'); b.cyl('flat', 0, 1.1, .2, .035, .035, 1.35, '#e9dcc0'); b.solid(0, -1.8, 6, 4.6); });
       for (const z of [-2.4, -8.6]) for (const s of [-1, 1]) b.at(s * 2.1, 0, z, 0, () => { b.box('block', 0, 0, 0, .5, .2, .5, '#a49d90', { ao: true }); b.cyl('block', 0, .2, 0, .13, .11, .75, '#b0a99b', { n: 8 }); b.box('block', 0, .95, 0, .42, .1, .42, '#a49d90'); b.box('glow', 0, 1.05, 0, .26, .26, .26, '#ffc56a'); b.box('block', 0, 1.31, 0, .56, .1, .56, '#98917f'); b.box('block', 0, 1.41, 0, .26, .14, .26, '#98917f'); b.solidC(0, 0, .26); });
       for (const [x, z, h] of [[-6, -2, 7], [6.2, -3, 6.4], [-6.5, -8, 8], [6.6, -9, 7.4], [-5.6, -14, 8.2], [6, -15, 8], [4.4, -5.6, 5]]) b.at(x, 0, z, 0, () => tree(b, rng, h, rng.pick(['#47703a', '#3f6636', '#587f3e'])));
-      const W = z1 - z0; for (const s of [-1, 1]) { const l = W / 2 - 2.3, x = s * (2.3 + l / 2); b.box('block', x, 0, -.12, l, .75, .3, '#b1aa9c', { ao: true }); b.box('flat', x, .75, -.12, l, .07, .4, '#9c9587'); b.solid(x, -.12, l, .32); }
+      const W = z1 - z0; for (const s of [-1, 1]) { const l = W / 2 - 2.3, x = s * (2.3 + l / 2); b.box('block', x, 0, -.12, l, .75, .3, '#b1aa9c', { ao: true }); b.box('flat', x, .75, -.12, l, .07, .4, '#9c9587'); b.solid(x, -.12, l, .32, true, .82); }
     });
-    for (const [x, z, w, d] of [[cx, z0 + .1, x1 - x0, .16], [cx, z1 - .1, x1 - x0, .16]]) b.at(x, 0, z, 0, () => { b.box('block', 0, 0, 0, w, 1.2, d, '#b1aa9c', { ao: true }); b.solid(0, 0, w, .2); });
-    b.at(x0 + .1, 0, cz, 0, () => { b.box('block', 0, 0, 0, .16, 1.2, z1 - z0, '#b1aa9c', { ao: true }); b.solid(0, 0, .2, z1 - z0); });
+    for (const [x, z, w, d] of [[cx, z0 + .1, x1 - x0, .16], [cx, z1 - .1, x1 - x0, .16]]) b.at(x, 0, z, 0, () => { b.box('block', 0, 0, 0, w, 1.2, d, '#b1aa9c', { ao: true }); b.solid(0, 0, w, .2, true, 1.2); });
+    b.at(x0 + .1, 0, cz, 0, () => { b.box('block', 0, 0, 0, .16, 1.2, z1 - z0, '#b1aa9c', { ao: true }); b.solid(0, 0, .2, z1 - z0, true, 1.2); });
     info.landmarks.push({ id: 'shrine', p: new THREE.Vector3(cx, 6, cz) });
   }
 
@@ -178,7 +178,7 @@ export function buildCity(scene, mats, atlas) {
     // 半邊停車場，半邊樓
     const open = cx < 0 ? -1 : 1, xm = cx, zA = z0 + .2, zB = z1 - .2; column(open < 0 ? x1 : x0, z0, z1, (x1 - x0) / 2 - .5, -open, open < 0 ? ['apt', 'house'] : ['izakaya', 'shutter', 'tako']);
     const ex = open < 0 ? x0 : x1; for (let i = 0; i <= n * 2; i++) { const z = zA + .6 + i * (zB - zA - 1.2) / (n * 2); b.at(ex - open * 2.7, .008, z, 0, () => b.box('flat', 0, 0, 0, 4.4, .004, .1, '#dcd8cc')); if (i < n * 2 && i !== 2) b.at(ex - open * 2.8, 0, z + (zB - zA - 1.2) / (n * 4), open * Math.PI / 2 * rng.pick([1, -1]), () => { if (rng.chance(.85)) car(b, rng.pick(cs), rng.pick(['van', 'sedan'])); }); }
-    b.at(xm, 0, (z0 + z1) / 2, 0, () => { b.box('block', 0, 0, 0, .15, 1.1, z1 - z0 - .4, '#b5afa2', { ao: true }); b.solid(0, 0, .2, z1 - z0 - .4); });
+    b.at(xm, 0, (z0 + z1) / 2, 0, () => { b.box('block', 0, 0, 0, .15, 1.1, z1 - z0 - .4, '#b5afa2', { ao: true }); b.solid(0, 0, .2, z1 - z0 - .4, true, 1.1); });
     b.at(ex - open * .4, 0, z0 + .7, open * Math.PI / 2, () => P.vending(b, rng));
   }
 

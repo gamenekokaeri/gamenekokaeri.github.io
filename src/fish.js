@@ -37,7 +37,7 @@ export class Fish {
     for (let i = 0; i < n; i++) { const a = this.spots[['deep', 'road', 'deep', 'car'][i % 4]]; for (let t = 0; t < 90; t++) { const [x, z] = a[Math.floor(Math.random() * a.length)]; if (far(x, z, t < 60 ? 15 : 6)) { this.list.push({ x, z, p: Math.random() * 6, eaten: false }); break; } } }
     this.mesh.count = this.list.length; this.glow.geometry.setDrawRange(0, this.list.length);
   }
-  eat(cat) { const f = this.list.find(f => !f.eaten && Math.hypot(f.x - cat.x, f.z - cat.z) < CFG.eatRange); if (f) f.eaten = true; return !!f; }
+  eat(cat) { if (cat.y > .3) return false; const f = this.list.find(f => !f.eaten && Math.hypot(f.x - cat.x, f.z - cat.z) < CFG.eatRange); if (f) f.eaten = true; return !!f; }
   update(t) {
     const p = this.glow.geometry.attributes.position; this.list.forEach((f, i) => { const y = f.eaten ? -50 : Y + Math.sin(t * 2.2 + f.p) * .014; this.M.makeRotationY(t * 1.3 + f.p).setPosition(f.x, y, f.z); this.mesh.setMatrixAt(i, this.M); p.setXYZ(i, f.x, y, f.z); }); this.mesh.instanceMatrix.needsUpdate = true; p.needsUpdate = true;
   }

@@ -18,7 +18,7 @@ const PAW = '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="6" ry="4.8"/>
 
 // ───────── 狀態：title → intro → map → descend → play（⇄ peek / faint）→ end ─────────
 const G = { state: 'title', level: 'normal', start: CFG.start, t: 0, time: 0, play: 0, hits: 0, fish: 0, meow: 0, wave: 9, hp: 0, inv: 0, hurt: 0, peeks: 0, held: 0, phase: 0, shake: 0, toastT: 0, hintT: 0, stepped: 0 };
-const cat = { x: CFG.start.x, z: CFG.start.z, r: CFG.cat.radius, yaw: CFG.start.yaw, v: 0, w: 0, kx: 0, kz: 0, eye: CFG.cat.eye, lx: 0, ly: 0 };
+const cat = { x: CFG.start.x, y: 0, z: CFG.start.z, wall: null, jump: null, r: CFG.cat.radius, yaw: CFG.start.yaw, v: 0, w: 0, kx: 0, kz: 0, eye: CFG.cat.eye, lx: 0, ly: 0 };
 const snd = new Sound(), ui = new Controls($('pad'), $('gl'));
 let hemi, mats; let R, scene, cam, sun, city, people, fish, wave, kitty, paws, intro, W = 1, H = 1, pr = 1, fogOn = { near: 24, far: 190 };
 
@@ -70,7 +70,7 @@ function startSpots() {
 }
 const pickStart = () => { const a = startSpots(); return a[Math.floor(Math.random() * a.length)] || CFG.start; };
 function newGame() { G.level = pick; people.setLevel(lv()); G.start = pickStart(); resetCat(); fish.place(lv().fish, G.start, city.info.goal); fish.update(G.time); }
-function resetCat() { const s = G.start; Object.assign(cat, { x: s.x, z: s.z, yaw: s.yaw, v: 0, w: 0, kx: 0, kz: 0, eye: CFG.cat.eye }); Object.assign(G, { play: 0, hits: 0, fish: 0, meow: 0, wave: 9, hp: lv().hp, inv: 0, hurt: 0, peeks: lv().peeks, held: 0, shake: 0, safe: { x: s.x, z: s.z, yaw: s.yaw } }); placeKitty(cat.x, cat.z, cat.yaw); people?.reset(cat.x, cat.z, -Math.sin(cat.yaw), -Math.cos(cat.yaw)); hud(); }
+function resetCat() { const s = G.start; Object.assign(cat, { x: s.x, y: 0, z: s.z, wall: null, jump: null, yaw: s.yaw, v: 0, w: 0, kx: 0, kz: 0, eye: CFG.cat.eye }); Object.assign(G, { play: 0, hits: 0, fish: 0, meow: 0, wave: 9, hp: lv().hp, inv: 0, hurt: 0, peeks: lv().peeks, held: 0, shake: 0, safe: { x: s.x, z: s.z, yaw: s.yaw } }); placeKitty(cat.x, cat.z, cat.yaw); people?.reset(cat.x, cat.z, -Math.sin(cat.yaw), -Math.cos(cat.yaw)); hud(); }
 const placeKitty = (x, z, yaw) => { kitty.group.position.set(x, 0, z); kitty.group.rotation.y = yaw + Math.PI; };
 
 // 陰影範圍跟住鏡頭：地面時細而清晰，俯瞰時覆蓋成個街區
@@ -91,7 +91,7 @@ function pins() { pin('pin-me', cat.x, 0, cat.z); const g = city.info.goal; pin(
 // ───────── 狀態切換 ─────────
 function setState(s) {
   G.state = s; G.t = 0; ui.enabled = s === 'play'; if (s !== 'play') ui.clear();
-  $('title').hidden = s !== 'title'; $('skip').hidden = s !== 'intro'; $('mapui').hidden = s !== 'map' && s !== 'peek'; $('mapcard').hidden = s !== 'map'; $('peekbar').hidden = s !== 'peek'; $('hud').hidden = !['play', 'faint', 'peek'].includes(s); $('pad').hidden = s !== 'play'; $('tools').hidden = $('meow').hidden = s !== 'play'; if (wave && s !== 'play') wave.visible = false; $('end').hidden = true; $('whiskers').classList.toggle('on', s === 'play');
+  $('title').hidden = s !== 'title'; $('skip').hidden = s !== 'intro'; $('mapui').hidden = s !== 'map' && s !== 'peek'; $('mapcard').hidden = s !== 'map'; $('peekbar').hidden = s !== 'peek'; $('hud').hidden = !['play', 'faint', 'peek'].includes(s); $('pad').hidden = s !== 'play'; $('tools').hidden = $('meow').hidden = $('jump').hidden = s !== 'play'; if (wave && s !== 'play') wave.visible = false; $('end').hidden = true; $('whiskers').classList.toggle('on', s === 'play');
   if (s !== 'play') { $('hurt').style.opacity = 0; if (s !== 'faint') $('toast').classList.remove('on'); }
   if (sun) { sun.shadow.autoUpdate = s !== 'map' && s !== 'peek'; sun.shadow.needsUpdate = true; } // 俯瞰時陰影只畫一次，慳返一半運算
   if (fish) fish.group.visible = s !== 'map' && s !== 'peek'; // 地図には出さない
@@ -137,6 +137,31 @@ function stepMeow(dt) { // 声の輪が広がる + ボタンの充填表示
   const b = $('meow'); b.style.setProperty('--p', 1 - G.meow / lv().wait); b.classList.toggle('wait', G.meow > 0);
 }
 
+// ───────── 塀：飛び乗る、上を歩く、すき間を飛び越える、降りる ─────────
+const AXES = (w) => w.x1 - w.x0 > w.z1 - w.z0 ? [1, 0] : [0, 1]; // 塀の向き
+function leap(to, yaw = cat.yaw) { cat.jump = { t: 0, x: cat.x, y: cat.y, z: cat.z, yaw: cat.yaw, to, yaw1: cat.yaw + angDiff(cat.yaw, yaw) }; cat.wall = null; cat.w = cat.kx = cat.kz = 0; snd.jump(); }
+function leapOnto(to, fx, fz) { // 乗ったら塀に沿って向きをそろえる
+  const [ux, uz] = AXES(to.wall), c = fx * ux + fz * uz, w = to.wall, rest = ux ? w.x1 + w.x0 - 2 * to.x : w.z1 + w.z0 - 2 * to.z, s = Math.sign(Math.abs(c) > .15 ? c : rest) || 1; leap(to, Math.atan2(-ux * s, -uz * s));
+}
+function jumpTarget() { // ボタンを押したときの行き先（なければ null）
+  const fx = -Math.sin(cat.yaw), fz = -Math.cos(cat.yaw), col = city.colliders; if (cat.jump) return null; if (!cat.wall) return cat.y ? null : col.findWall(cat.x, cat.z, fx, fz, CFG.cat.jumpRange);
+  const [ux, uz] = AXES(cat.wall), side = fx * uz + fz * ux, road = (s) => Math.min(...ROADS_X.map(r => Math.abs(cat.x + uz * s - r.c) - r.w / 2), ...ROADS_Z.map(r => Math.abs(cat.z + ux * s - r.c) - r.w / 2)); // 横を向いていればその側、そうでなければ道のある側へ降りる
+  const s = Math.abs(side) > .5 ? Math.sign(side) : road(1) < road(-1) ? 1 : -1; return col.findGround(cat.x, cat.z, uz * s, ux * s) || col.findGround(cat.x, cat.z, -uz * s, -ux * s);
+}
+function jump() { if (G.state !== 'play') return; const to = jumpTarget(); if (!to) return; if (to.wall) leapOnto(to, -Math.sin(cat.yaw), -Math.cos(cat.yaw)); else leap(to); }
+function stepJump(dt) {
+  const j = cat.jump, T = CFG.cat.jumpTime; j.t = Math.min(1, j.t + dt / T); const t = j.t, e = smooth(0, 1, t); cat.x = lerp(j.x, j.to.x, e); cat.z = lerp(j.z, j.to.z, e); cat.y = lerp(j.y, j.to.y, smooth(0, j.to.y > j.y ? .75 : 1, t)) + Math.sin(t * Math.PI) * .16; cat.yaw = lerp(j.yaw, j.yaw1, e);
+  if (t >= 1) { cat.y = j.to.y; cat.wall = j.to.wall; cat.jump = null; snd.land(); }
+}
+function stepWall(dt, fwd, turning) {
+  const w = cat.wall, [ux, uz] = AXES(w), fx = -Math.sin(cat.yaw), fz = -Math.cos(cat.yaw), c = fx * ux + fz * uz, s = Math.sign(c) || 1, col = city.colliders;
+  cat.x = ux ? cat.x : damp(cat.x, (w.x0 + w.x1) / 2, 12, dt); cat.z = uz ? cat.z : damp(cat.z, (w.z0 + w.z1) / 2, 12, dt);
+  if (Math.abs(c) < .5) { cat.v = 0; if (fwd && !turning) { const q = fx * uz + fz * ux, k = Math.sign(q), to = col.findWall(cat.x, cat.z, uz * k, ux * k, CFG.cat.jumpGap, w); if (to) leapOnto(to, fx, fz); else { const g = col.findGround(cat.x, cat.z, uz * k, ux * k); if (g) leap(g); } } return; } // 横を向いて前進 = その側へ降りる
+  if (fwd && !turning) cat.yaw += angDiff(cat.yaw, Math.atan2(-ux * s, -uz * s)) * Math.min(1, dt * 5);
+  const d = cat.v * s * dt, lo = (ux ? w.x0 : w.z0) + .1, hi = (ux ? w.x1 : w.z1) - .1, p = (ux ? cat.x : cat.z) + d, q = clamp(p, lo, hi); if (ux) cat.x = q; else cat.z = q; if (p === q) return;
+  if (cat.v <= 0) { cat.v = 0; return; } const ax = ux * s, az = uz * s, to = col.findWall(cat.x, cat.z, ax, az, CFG.cat.jumpGap, w); if (to) return leapOnto(to, ax, az); const g = col.findGround(cat.x, cat.z, ax, az) || jumpTarget(); if (g) leap(g); else cat.v = 0; // 端：次の塀へ飛び移る、なければ前か道の側へ降りる
+}
+
 function onHit(dx, dz, p) {
   if (G.inv > 0 || G.state !== 'play') return; G.inv = G.hurt = CFG.invuln; G.hp--; G.hits++; cat.kx = dx * CFG.knock; cat.kz = dz * CFG.knock; cat.v = 0; G.shake = 1; snd.hit(); snd.meow(.8); navigator.vibrate?.(60); hud();
   toast(p.bike ? '叮叮！單車呀！' : ['哎呀，邊個？', '踩親嘢添？', '啊，有貓！'][G.hits % 3]); if (G.hp <= 0) setState('faint');
@@ -144,24 +169,24 @@ function onHit(dx, dz, p) {
 
 function stepPlay(dt) {
   const c = CFG.cat, f = ui.get('up'), k = ui.get('down'), l = ui.get('left'), r = ui.get('right'); G.play += dt; G.inv = Math.max(0, G.inv - dt); G.hurt = Math.max(0, G.hurt - dt); stepMeow(dt);
-  G.held = f ? G.held + dt : 0; const want = f ? lerp(c.walk, c.run, smooth(c.runAfter, c.runAfter + .9, G.held)) : k ? -c.back : 0; cat.v = damp(cat.v, want, c.accel, dt); cat.w = damp(cat.w, (l ? c.turn : 0) - (r ? c.turn : 0), c.turnAccel, dt); cat.yaw += cat.w * dt;
-  const fx = -Math.sin(cat.yaw), fz = -Math.cos(cat.yaw), ox = cat.x, oz = cat.z; cat.x += (fx * cat.v + cat.kx) * dt; cat.z += (fz * cat.v + cat.kz) * dt; cat.kx = damp(cat.kx, 0, 6, dt); cat.kz = damp(cat.kz, 0, 6, dt);
-  people.update(dt, cat, fx, fz, onHit, GUARD()); if (G.state !== 'play') return; const bump = city.colliders.resolve(cat, cat.r, true);
+  G.held = f ? G.held + dt : 0; const want = f ? (cat.wall ? c.wallWalk : lerp(c.walk, c.run, smooth(c.runAfter, c.runAfter + .9, G.held))) : k ? -c.back : 0; if (cat.y) G.held = 0; cat.v = damp(cat.v, want, c.accel, dt); cat.w = damp(cat.w, (l ? c.turn : 0) - (r ? c.turn : 0), c.turnAccel, dt); if (!cat.jump) cat.yaw += cat.w * dt;
+  const fx = -Math.sin(cat.yaw), fz = -Math.cos(cat.yaw), ox = cat.x, oz = cat.z; if (cat.jump) stepJump(dt); else if (cat.wall) stepWall(dt, f, l || r); else { cat.x += (fx * cat.v + cat.kx) * dt; cat.z += (fz * cat.v + cat.kz) * dt; } cat.kx = damp(cat.kx, 0, 6, dt); cat.kz = damp(cat.kz, 0, 6, dt);
+  people.update(dt, cat, fx, fz, onHit, GUARD()); if (G.state !== 'play') return; const air = cat.y > 0 || !!cat.jump, bump = !air && city.colliders.resolve(cat, cat.r, true); $('jump').classList.toggle('wait', !jumpTarget());
   if (fish.eat(cat)) { const heal = G.hp < lv().hp; if (heal) G.hp++; G.fish++; snd.eat(); hud(); toast(heal ? '好食！體力 +1' : '好食！魚乾呀！'); }
   const moved = Math.hypot(cat.x - ox, cat.z - oz), sp = moved / Math.max(dt, 1e-4); if (bump && Math.abs(cat.v) > 1.5 && sp < Math.abs(cat.v) * .35) { cat.v *= .4; G.held = 0; if (!(G.bumpT > 0)) { snd.bump(); G.bumpT = .5; } } G.bumpT = (G.bumpT || 0) - dt;
-  G.phase += moved * 9.5; const gait = clamp(sp / 2.2, 0, 1); if (Math.floor(G.phase / Math.PI) !== G.stepped) { G.stepped = Math.floor(G.phase / Math.PI); if (gait > .2) snd.paw(); }
+  G.phase += moved * 9.5; const gait = cat.jump ? 0 : clamp(sp / 2.2, 0, 1); if (Math.floor(G.phase / Math.PI) !== G.stepped) { G.stepped = Math.floor(G.phase / Math.PI); if (gait > .2) snd.paw(); }
   // 第一視角鏡頭
-  const under = city.colliders.isCrouch(cat.x, cat.z); cat.eye = damp(cat.eye, under ? c.crouchEye : c.eye, 10, dt); cat.lx = damp(cat.lx, ui.look.x, 10, dt); cat.ly = damp(cat.ly, ui.look.y, 10, dt); G.shake = damp(G.shake, 0, 4, dt); const bob = calm ? 0 : gait, s = calm ? G.shake * .25 : G.shake;
-  cam.position.set(cat.x + Math.cos(cat.yaw) * Math.sin(G.phase / 2) * .006 * bob, cat.eye + Math.abs(Math.sin(G.phase / 2)) * .011 * bob - s * .07, cat.z - Math.sin(cat.yaw) * Math.sin(G.phase / 2) * .006 * bob);
+  const under = !air && city.colliders.isCrouch(cat.x, cat.z); cat.eye = damp(cat.eye, under ? c.crouchEye : c.eye, 10, dt); cat.lx = damp(cat.lx, ui.look.x, 10, dt); cat.ly = damp(cat.ly, ui.look.y, 10, dt); G.shake = damp(G.shake, 0, 4, dt); const bob = calm ? 0 : gait, s = calm ? G.shake * .25 : G.shake;
+  cam.position.set(cat.x + Math.cos(cat.yaw) * Math.sin(G.phase / 2) * .006 * bob, cat.y + cat.eye + Math.abs(Math.sin(G.phase / 2)) * .011 * bob - s * .07, cat.z - Math.sin(cat.yaw) * Math.sin(G.phase / 2) * .006 * bob);
   cam.rotation.set(.045 + cat.ly * .7 + Math.sin(G.phase) * .004 * bob + Math.sin(G.time * 41) * s * .06, cat.yaw + cat.lx, Math.sin(G.phase / 2) * .006 * bob - cat.w * .012 + Math.sin(G.time * 33) * s * .16); cam.fov = damp(cam.fov, baseFov() + smooth(2.8, 4, sp) * 5, 4, dt); cam.near = .03; cam.updateProjectionMatrix();
-  paws.group.visible = !under && Math.abs(cat.lx) < .2; paws.update(G.phase / 2, gait, dt); $('hurt').style.opacity = clamp(G.hurt / CFG.invuln, 0, 1) * .8; shadowAt(cat.x + fx * 9, cat.z + fz * 9, CFG.view.shadowRange); if (G.inv <= 0 && !bump && G.play % 1 < dt) G.safe = { x: cat.x, z: cat.z, yaw: cat.yaw };
-  const g = city.info.goal; if (Math.hypot(cat.x - g.x, cat.z - g.z) < g.r) setState('end'); else if (!G.near && Math.hypot(cat.x - g.x, cat.z - g.z) < 9) { G.near = true; toast('聞到屋企飯香喇！', 2.4); }
+  paws.group.visible = !under && Math.abs(cat.lx) < .2; paws.update(G.phase / 2, gait, dt); $('hurt').style.opacity = clamp(G.hurt / CFG.invuln, 0, 1) * .8; shadowAt(cat.x + fx * 9, cat.z + fz * 9, CFG.view.shadowRange); if (G.inv <= 0 && !bump && !air && G.play % 1 < dt) G.safe = { x: cat.x, z: cat.z, yaw: cat.yaw };
+  const g = city.info.goal; if (!air && Math.hypot(cat.x - g.x, cat.z - g.z) < g.r) setState('end'); else if (!G.near && Math.hypot(cat.x - g.x, cat.z - g.z) < 9) { G.near = true; toast('聞到屋企飯香喇！', 2.4); }
 }
 
 function stepPeek(dt) { const T = CFG.peekTime; people.update(dt * .25, { x: cat.x, z: cat.z, r: -9 }, 0, 1, () => { }); $('peekbar').firstElementChild.style.transform = `scaleX(${clamp(1 - G.t / T, 0, 1)})`; pins(); lids(Math.max(1 - G.t / .3, smooth(T - .3, T, G.t), 0)); if (G.t >= T) { setState('play'); G.open = .4; } }
 function stepFaint() { // 體力用晒：縮埋一陣，喺附近安全位置再起步
   const t = G.t; cam.position.y = lerp(cat.eye, .09, smooth(0, .5, t)); cam.rotation.z = smooth(0, .5, t) * .5; lids(t < 2.1 ? smooth(.4, 1.1, t) : 1); if (t > .9 && !G.slept) { G.slept = true; toast('縮埋一角，抖返啖氣…', 2); }
-  if (t > 2.6) { G.slept = false; G.hp = lv().hp; G.play += 8; G.inv = 2.5; G.hurt = 0; Object.assign(cat, G.safe, { v: 0, w: 0, kx: 0, kz: 0 }); people.reset(cat.x, cat.z, -Math.sin(cat.yaw), -Math.cos(cat.yaw)); hud(); setState('play'); G.open = .7; }
+  if (t > 2.6) { G.slept = false; G.hp = lv().hp; G.play += 8; G.inv = 2.5; G.hurt = 0; Object.assign(cat, G.safe, { y: 0, wall: null, jump: null, v: 0, w: 0, kx: 0, kz: 0 }); people.reset(cat.x, cat.z, -Math.sin(cat.yaw), -Math.cos(cat.yaw)); hud(); setState('play'); G.open = .7; }
 }
 function stepEnd(dt) { // 由貓眼拉返出嚟，影住隻貓坐喺門口
   const g = city.info.goal, t = smooth(0, 3.4, G.t), ex = g.gate.x - g.door.x, ez = g.gate.z - g.door.z, l = Math.hypot(ex, ez), ux = ex / l, uz = ez / l; if (!G.seat) { G.seat = { x: cat.x, z: cat.z, p: cam.position.clone(), q: cam.quaternion.clone(), f: cam.fov }; }
@@ -195,7 +220,7 @@ pickLevel(pick);
 $('skip').onclick = () => { $('white').style.opacity = 0; G.open = .6; setState('map'); };
 $('go').onclick = () => { snd.ui(); setState('descend'); };
 $('peek').onclick = () => { if (G.state !== 'play' || !G.peeks) return; G.peeks--; snd.ui(); hud(); setState('peek'); };
-$('meow').onpointerdown = (e) => { e.preventDefault(); meow(); }; ui.onMeow = meow; // click だと移動中の 2 本目の指に反応しない端末がある
+$('meow').onpointerdown = (e) => { e.preventDefault(); meow(); }; ui.onMeow = meow; $('jump').onpointerdown = (e) => { e.preventDefault(); jump(); }; ui.onJump = jump; // click だと移動中の 2 本目の指に反応しない端末がある
 $('mute').onclick = () => { snd.mute(!snd.muted); $('mute').classList.toggle('m', snd.muted); };
 $('again').onclick = () => { snd.ui(); G.seat = null; G.near = false; kitty.group.position.y = 0; newGame(); setState('map'); G.open = .6; };
 document.addEventListener('visibilitychange', () => { snd.pause(document.hidden); ui.clear(); });
