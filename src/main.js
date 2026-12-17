@@ -6,7 +6,7 @@ import { makeAtlas, makeMaterials, SIGN_FONT, SIGN_TEXT } from './textures.js';
 import { makeSky } from './sky.js';
 import { buildCity, ROADS_X, ROADS_Z } from './city.js';
 import { People } from './people.js';
-import { makeCat, makePaws } from './cat.js';
+import { makeCat, makeHuman, makePaws, magicMaterial } from './cat.js';
 import { makeIntro, INTRO_LEN } from './intro.js';
 import { Controls } from './controls.js';
 import { Sound } from './audio.js';
@@ -21,13 +21,13 @@ const PAW = '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="6" ry="4.8"/>
 const G = { state: 'title', level: 'normal', start: CFG.start, t: 0, time: 0, play: 0, hits: 0, fish: 0, meow: 0, wave: 9, hp: 0, inv: 0, hurt: 0, peeks: 0, held: 0, phase: 0, shake: 0, toastT: 0, hintT: 0, stepped: 0 };
 const cat = { x: CFG.start.x, y: 0, z: CFG.start.z, wall: null, jump: null, r: CFG.cat.radius, yaw: CFG.start.yaw, v: 0, w: 0, kx: 0, kz: 0, eye: CFG.cat.eye, lx: 0, ly: 0 };
 const snd = new Sound(), ui = new Controls($('pad'), $('gl'));
-let hemi, mats; let R, scene, cam, sun, city, people, fish, dogs, wave, mark, kitty, paws, intro, W = 1, H = 1, pr = 1, fogOn = { near: 24, far: 190 };
+let hemi, mats; let R, scene, cam, sun, city, people, fish, dogs, wave, mark, hero, kitty, paws, intro, W = 1, H = 1, pr = 1, fogOn = { near: 24, far: 190 };
 
 async function boot() {
   R = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
   R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.12; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
   pr = Math.min(devicePixelRatio || 1, CFG.view.maxPixelRatio);
-  intro = makeIntro(R); scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(70, 1, .03, 420); cam.rotation.order = 'YXZ'; scene.add(cam);
+  intro = makeIntro(R, who); scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(70, 1, .03, 420); cam.rotation.order = 'YXZ'; scene.add(cam);
   resize(); addEventListener('resize', resize);
   await frame(); // 先畀標題畫面出咗先
   if (!DEBUG) R.setAnimationLoop(loop);
@@ -42,9 +42,10 @@ async function boot() {
   people = new People(scene, mats, city.colliders, snd); fish = new Fish(scene, city.colliders); wave = makeWave(); mark = makeMark(); scene.add(wave, mark); await frame();
   dogs = new Dogs(scene, city.colliders, snd); await frame();
   kitty = makeCat({ rimK: .35, cut: 9, dir: -1 }); scene.add(kitty.group); paws = makePaws(); cam.add(paws.group); paws.group.visible = false; paws.spread = pawSpread();
+  hero = makeHero(); scene.add(hero.group); await frame(); intro?.prepare(who === 'm' ? 'f' : 'm'); await frame();
   resetCat(); shadowAt(0, 0, 80); cam.position.set(0, 60, 0); R.compile(scene, cam); await frame();
   $('start').disabled = false; $('start').textContent = '變做貓';
-  if (DEBUG) window.__g = { G, cat, city, people, fish, dogs, ui, R, scene, cam, THREE, step, render, setState, startSpots, pickLevel, intro: () => intro, sun, snd };
+  if (DEBUG) window.__g = { G, cat, city, people, fish, dogs, ui, R, scene, cam, THREE, step, render, setState, startSpots, pickLevel, pickWho, hero, kitty, intro: () => intro, sun, snd };
   window.__ready = true;
 }
 const frame = () => new Promise(r => DEBUG ? setTimeout(r, 0) : requestAnimationFrame(() => setTimeout(r, 0)));
@@ -57,6 +58,16 @@ const lv = () => CFG.levels[G.level];
 let pick = 'normal'; try { const s = localStorage.getItem('neko-level'); if (CFG.levels[s]) pick = s; } catch { }
 function pickLevel(l) { pick = l; for (const b of document.querySelectorAll('.levels button')) b.setAttribute('aria-checked', b.dataset.l === l); try { localStorage.setItem('neko-level', l); } catch { } showBest(); }
 function showBest() { let b = 0; try { b = +localStorage.getItem('neko-best-' + pick) || 0; } catch { } $('e-best').textContent = b ? fmt(b) : '—'; } // 選んでいる難易度の記録
+
+// ───────── 人の選択（タイトル画面で左右にスワイプ）─────────
+let who = 'm'; try { if (localStorage.getItem('neko-who') === 'f') who = 'f'; } catch { }
+function pickWho(k, dir = 1) { if (k !== who) intro?.choose(k, dir); who = k; $('dots').setAttribute('aria-label', k === 'm' ? '男仔' : '女仔'); [...$('dots').children].forEach((d, i) => d.classList.toggle('on', (i ? 'f' : 'm') === k)); try { localStorage.setItem('neko-who', k); } catch { } }
+const swapWho = (dir) => { if (G.state !== 'title' || !intro) return; snd.ui(); pickWho(who === 'm' ? 'f' : 'm', dir); };
+{ let id = null, sx = 0; const end = () => { id = null; intro?.drag(0); };
+  addEventListener('pointerdown', e => { if (G.state !== 'title' || id !== null || e.target.closest?.('button')) return; id = e.pointerId; sx = e.clientX; });
+  addEventListener('pointermove', e => { if (e.pointerId !== id) return; if (G.state !== 'title') return end(); const d = e.clientX - sx; if (Math.abs(d) > 44) { end(); swapWho(Math.sign(d)); } else intro?.drag(d / 90); });
+  for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (e.pointerId === id) end(); });
+  addEventListener('keydown', e => { if (G.state === 'title' && !e.repeat && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) swapWho(e.key === 'ArrowLeft' ? 1 : -1); }); }
 
 // ───────── 出発点：難易度の距離に合う道の上から、障害物のない場所を選ぶ ─────────
 function startSpots() {
@@ -93,7 +104,7 @@ function pins() { pin('pin-me', cat.x, 0, cat.z); const g = city.info.goal; pin(
 // ───────── 狀態切換 ─────────
 function setState(s) {
   G.state = s; G.t = 0; ui.enabled = s === 'play'; if (s !== 'play') ui.clear();
-  $('title').hidden = s !== 'title'; $('skip').hidden = s !== 'intro'; $('mapui').hidden = s !== 'map' && s !== 'peek'; $('mapcard').hidden = s !== 'map'; $('peekbar').hidden = s !== 'peek'; $('hud').hidden = !['play', 'faint', 'peek'].includes(s); $('pad').hidden = s !== 'play'; $('tools').hidden = $('meow').hidden = $('jump').hidden = s !== 'play'; if (wave && s !== 'play') wave.visible = false; $('night').style.opacity = 0; if (kitty) kitty.head.rotation.x = 0; $('end').hidden = true; $('whiskers').classList.toggle('on', s === 'play');
+  $('title').hidden = s !== 'title'; $('skip').hidden = s !== 'intro'; $('mapui').hidden = s !== 'map' && s !== 'peek'; $('mapcard').hidden = s !== 'map'; $('peekbar').hidden = s !== 'peek'; $('hud').hidden = !['play', 'faint', 'peek'].includes(s); $('pad').hidden = s !== 'play'; $('tools').hidden = $('meow').hidden = $('jump').hidden = s !== 'play'; if (wave && s !== 'play') wave.visible = false; $('night').style.opacity = 0; if (kitty) kitty.head.rotation.x = 0; if (hero) { hero.group.visible = false; showKitty(9); } $('end').hidden = true; $('whiskers').classList.toggle('on', s === 'play');
   if (s !== 'play') { $('hurt').style.opacity = 0; if (s !== 'faint') $('toast').classList.remove('on'); }
   if (sun) { sun.shadow.autoUpdate = s !== 'map' && s !== 'peek'; sun.shadow.needsUpdate = true; } // 俯瞰時陰影只畫一次，慳返一半運算
   if (fish) fish.group.visible = s !== 'map' && s !== 'peek'; if (dogs) dogs.group.visible = fish.group.visible; $('dogmark').hidden = true; // 地図には出さない
@@ -103,7 +114,7 @@ function setState(s) {
   if (s === 'descend') { snd.whoosh(); kitty.group.visible = true; intro?.dispose(); intro = null; }
   if (s === 'play') { kitty.group.visible = false; cam.fov = baseFov(); lens(.3); }
   if (s === 'map') $('rule').textContent = !lv().limit ? '跟住貓掌行就得。' : lv().countdown ? `限時 ${lv().limit / 60} 分鐘！` : `限時 ${lv().limit / 60} 分鐘。`;
-  if (s === 'end') { snd.win(); }
+  if (s === 'end') { snd.win(); G.turned = false; }
   if (s === 'fail') { snd.lose(); G.seat = null; }
 }
 const baseFov = () => W < H ? CFG.view.fovPortrait : CFG.view.fovLandscape;
@@ -218,14 +229,26 @@ function stepFaint() { // 體力用晒：縮埋一陣，喺附近安全位置再
   const t = G.t; cam.position.y = lerp(cat.eye, .09, smooth(0, .5, t)); cam.rotation.z = smooth(0, .5, t) * .5; lids(t < 2.1 ? smooth(.4, 1.1, t) : 1); if (t > .9 && !G.slept) { G.slept = true; toast('縮埋一角，抖返啖氣…', 2); }
   if (t > 2.6) { G.slept = false; G.hp = lv().hp; G.play += 8; G.inv = 2.5; G.hurt = 0; Object.assign(cat, G.safe, { y: 0, wall: null, jump: null, v: 0, w: 0, kx: 0, kz: 0 }); people.reset(cat.x, cat.z, -Math.sin(cat.yaw), -Math.cos(cat.yaw)); hud(); dogs.calmDown(); setState('play'); G.open = .7; }
 }
-function stepEnd(dt) { // 由貓眼拉返出嚟，影住隻貓坐喺門口
+// ───────── 猫から人へ戻る ─────────
+function makeHero() { // 人の体 + まわりを回る金の粒
+  const group = new THREE.Group(), mat = magicMaterial({ rim: '#ffcf8a', rimK: .25, cut: -9, dir: -1, fur: .35 }), mesh = new THREE.Mesh(makeHuman(who), mat), n = 260, g = new THREE.BufferGeometry(), seed = Array.from({ length: n }, () => [Math.random(), Math.random(), Math.random()]); mesh.castShadow = mesh.receiveShadow = true;
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); const dust = new THREE.Points(g, new THREE.PointsMaterial({ map: haloTex(), size: .11, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })), flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); dust.frustumCulled = false; group.add(mesh, dust, flash);
+  return { group, mesh, mat, update(t) { // t = 変身が始まってからの秒数
+    const p = g.attributes.position, up = smooth(.3, 2.2, t); seed.forEach(([a, b, c], i) => { const h = (b + t * (.35 + c * .5)) % 1, r = lerp(.5, .36, up) * (.75 + c * .6), w = a * 6.28 + t * (2.4 + c * 2); p.setXYZ(i, Math.cos(w) * r, h * lerp(.6, 1.9, up), Math.sin(w) * r); }); p.needsUpdate = true;
+    dust.material.opacity = smooth(0, .6, t) * (1 - smooth(2.4, 3.6, t)); flash.material.opacity = Math.exp(-((t - 1.15) ** 2) * 9) * .95; flash.position.y = lerp(.3, .9, up); flash.scale.setScalar(1.2 + up * 2.6); mat.userData.u.uCut.value = lerp(-.15, 1.95, smooth(1, 2.5, t));
+  } };
+}
+function showKitty(cut) { kitty.mat.userData.u.uCut.value = cut; for (const o of kitty.head.children) if (!o.isMesh || o.material !== kitty.mat) o.visible = cut > .3; } // cut より上を消す（9 = 全身）
+const TURN = 2; // 結末で変身が始まる秒数
+function stepEnd(dt) { // 由貓眼拉返出嚟，影住隻貓坐喺門口，跟住變返人
   const g = city.info.goal, t = smooth(0, 3.4, G.t), ex = g.gate.x - g.door.x, ez = g.gate.z - g.door.z, l = Math.hypot(ex, ez), ux = ex / l, uz = ez / l; if (!G.seat) { G.seat = { x: cat.x, z: cat.z, p: cam.position.clone(), q: cam.quaternion.clone(), f: cam.fov }; }
-  const sx = g.door.x + ux * .95, sz = g.door.z + uz * .95, a = lerp(.34, .12, t) + Math.sin(G.time * .2) * .06, d = lerp(1.25, 2.5, t), dx = ux * Math.cos(a) - uz * Math.sin(a), dz = uz * Math.cos(a) + ux * Math.sin(a); placeKitty(sx, sz, Math.atan2(-ux, -uz)); kitty.group.visible = G.t > .5; kitty.update(G.time, dt); lids(Math.max(0, 1 - Math.abs(G.t - .5) / .4));
-  if (G.t > .5) { cam.fov = W < H ? 46 : 34; cam.position.set(sx + dx * d, lerp(.5, .8, t), sz + dz * d); cam.lookAt(sx, lerp(.36, W < H ? .38 : .5, t), sz); cam.updateProjectionMatrix(); } shadowAt(sx, sz, CFG.view.shadowRange); people.update(dt, { x: sx, z: sz, r: .1 }, -dx, -dz, () => { });
-  if (G.t > 1.9 && $('end').hidden) { let best = G.play; const key = 'neko-best-' + G.level; try { best = Math.min(G.play, +localStorage.getItem(key) || 1e9); localStorage.setItem(key, best); } catch { } result(true); }
+  const sx = g.door.x + ux * .95, sz = g.door.z + uz * .95, a = lerp(.34, .12, t) + Math.sin(G.time * .2) * .06, d = lerp(1.25, 2.5, t), dx = ux * Math.cos(a) - uz * Math.sin(a), dz = uz * Math.cos(a) + ux * Math.sin(a); const u = G.t - TURN, m = smooth(.4, 2.6, u); placeKitty(sx, sz, Math.atan2(-ux, -uz)); kitty.group.visible = G.t > .5 && u < 1.5; showKitty(u < .4 ? 9 : lerp(.6, -.15, smooth(.4, 1.4, u)));
+  hero.group.visible = u > 0; hero.group.position.set(sx, 0, sz); hero.group.rotation.y = Math.atan2(ux, uz); if (u > 0) hero.update(u); if (u > 1 && !G.turned) { G.turned = true; snd.boom(); } kitty.update(G.time, dt); lids(Math.max(0, 1 - Math.abs(G.t - .5) / .4));
+  if (G.t > .5) { cam.fov = W < H ? 46 : 34; const D = lerp(d, W < H ? 4.9 : 5.2, m); cam.position.set(sx + dx * D, lerp(lerp(.5, .8, t), 1.15, m), sz + dz * D); cam.lookAt(sx, lerp(lerp(.36, W < H ? .38 : .5, t), W < H ? .62 : .95, m), sz); cam.updateProjectionMatrix(); } shadowAt(sx, sz, CFG.view.shadowRange); people.update(dt, { x: sx, z: sz, r: .1 }, -dx, -dz, () => { }, [sx + dx * 4, sz + dz * 4, 1.9]); dogs.update(dt, G.time, { x: 999, z: 999, y: 0 }, true, 0, () => false);
+  if (G.t > TURN + 3.2 && $('end').hidden) { let best = G.play; const key = 'neko-best-' + G.level; try { best = Math.min(G.play, +localStorage.getItem(key) || 1e9); localStorage.setItem(key, best); } catch { } result(true); }
 }
 function result(win) { // 結果の表示（時間切れのときは最速記録に入れない）
-  $('end').hidden = false; snd.meow(win ? 1 : .6); $('end').classList.toggle('lost', !win); $('e-title').textContent = win ? '返到屋企喇' : '天黑喇'; $('e-note').textContent = win ? '' : '變唔返人…'; $('again').textContent = win ? '再行一次' : '再試一次'; $('e-time').textContent = fmt(G.play); $('e-hits').textContent = `${G.hits} 次`; $('e-fish').textContent = `${G.fish} 條`; showBest();
+  $('end').hidden = false; if (!win) snd.meow(.6); $('end').classList.toggle('lost', !win); $('e-title').textContent = win ? '返到屋企喇' : '天黑喇'; $('e-note').textContent = win ? '變返人喇！' : '變唔返人…'; $('again').textContent = win ? '再行一次' : '再試一次'; $('e-time').textContent = fmt(G.play); $('e-hits').textContent = `${G.hits} 次`; $('e-fish').textContent = `${G.fish} 條`; showBest();
 }
 function stepFail(dt) { // 時間切れ：日が暮れ、カメラが引いて、その場にすわる猫を映す
   if (!G.seat) { const s = cat.jump ? cat.jump.to : city.colliders.isCrouch(cat.x, cat.z) && !cat.y ? { ...G.safe, y: 0 } : cat, open = (a) => dogs.clear(s.x, s.z, s.x + Math.sin(a) * 2.8, s.z + Math.cos(a) * 2.8, .12), A0 = cat.yaw + Math.PI, a = s.y ? cat.yaw : [0, .7, -.7, 1.4, -1.4, 2.1, -2.1, Math.PI].map(o => A0 + o).find(open) ?? A0; G.seat = { x: s.x, y: s.y, z: s.z, a }; }
@@ -254,9 +277,9 @@ function loop(now) {
   if (G.state === 'play') { acc += raw; if (++cnt >= 45) { const ms = acc / cnt * 1000; acc = cnt = 0; if (ms > 24 && pr > 1) { pr = Math.max(1, pr - .2); resize(); } else if (ms > 30 && sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.setScalar(1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } } }
 }
 
-$('start').onclick = () => { snd.unlock(); snd.ui(); newGame(); setState('intro'); };
+$('start').onclick = () => { snd.unlock(); snd.ui(); hero.mesh.geometry = makeHuman(who); newGame(); setState('intro'); };
 for (const b of document.querySelectorAll('.levels button')) b.onclick = () => { snd.ui(); pickLevel(b.dataset.l); };
-pickLevel(pick);
+pickLevel(pick); pickWho(who); $('prev').onclick = () => swapWho(1); $('next').onclick = () => swapWho(-1);
 $('skip').onclick = () => { $('white').style.opacity = 0; G.open = .6; setState('map'); };
 $('go').onclick = () => { snd.ui(); setState('descend'); };
 $('peek').onclick = () => { if (G.state !== 'play' || !G.peeks) return; G.peeks--; snd.ui(); hud(); setState('peek'); };

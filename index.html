@@ -29,7 +29,8 @@ addEventListener('error', function (e) {
 
 <section id="title" class="screen">
   <header><h1><span>貓貓</span><span>返屋企</span></h1><p>放工行過神社，忽然變咗隻貓。</p></header>
-  <div><div class="levels" role="radiogroup" aria-label="難度"><button role="radio" data-l="easy">簡單</button><button role="radio" data-l="normal">普通</button><button role="radio" data-l="hard">困難</button></div><button id="start" class="btn" disabled>準備緊條街…</button></div>
+  <button class="who" id="prev" aria-label="換另一個人"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><button class="who" id="next" aria-label="換另一個人"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+  <div><div class="levels" role="radiogroup" aria-label="難度"><button role="radio" data-l="easy">簡單</button><button role="radio" data-l="normal">普通</button><button role="radio" data-l="hard">困難</button></div><button id="start" class="btn" disabled>準備緊條街…</button><p id="dots" role="status" aria-label="男仔"><i></i><i></i></p></div>
 </section>
 
 <p id="caption" aria-live="polite"></p>

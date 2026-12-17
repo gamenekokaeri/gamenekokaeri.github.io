@@ -157,17 +157,59 @@ function hand(x, y, z, grip) { // 手首が原点、指は -y へ
   return smin(d, cap(x, y, z, [-.004, -.03, .03], grip ? [-.03, -.08, .03] : [-.014, -.075, .046], .0125, .009), .01);
 }
 
-export function makeHuman() {
+const onto = (f, x, y) => { let z = .2; while (z > 0 && f(x, y, z) > 0) z -= .001; return z; }; // 正面から見た表面の奥行き
+function panel(f, y0, y1, xc, w, off) { // 服の表面に沿わせた布（えり元、ネクタイ、合わせ目）。xc(t) = 中心、w(t) = 幅
+  const g = new THREE.PlaneGeometry(1, 1, 6, 18), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = p.getY(i) + .5, y = mix(y0, y1, t), x = xc(t) + p.getX(i) * w(t); p.setXYZ(i, x, y, onto(f, x, y) + off); } g.computeVertexNormals(); return g;
+}
+function face(lip) { // 目、まゆ、口：顔の表面の位置を調べて貼りつける
+  const at = (x, y) => onto(headSkin, x, y), E = (x, y, r, c, o = 0) => [new THREE.SphereGeometry(1, 14, 10), c, { p: [x, y, at(x, y) + o], s: r }], my = 1.581;
+  return [...[-1, 1].flatMap(s => [E(s * .031, 1.641, [.0088, .0128, .005], '#2a1a16'), E(s * .031 + .003, 1.646, [.0028, .0036, .002], '#ffffff', .0045), [new THREE.CapsuleGeometry(.0024, .017, 3, 8), '#33221c', { p: [s * .033, 1.6685, at(.033, 1.6685) + .0005], r: [0, s * .35, Math.PI / 2 - s * .12] }], [new THREE.SphereGeometry(1, 12, 8), '#eba78d', { p: [s * .044, 1.605, at(.044, 1.605) - .0006], r: [0, s * .62, 0], s: [.0105, .0062, .0016] }]]), [new THREE.TorusGeometry(.0155, .0024, 6, 16, 1.9), lip, { p: [0, my + .011, at(0, my) + .0005], r: [.12, 0, -Math.PI / 2 - .95] }]];
+}
+// ───── 女性：長い髪、ジャケット、ひざ丈スカート（正面 = +z）─────
+function blazer(x, y, z) {
+  const a = Math.abs(x), b = z + ss(1.2, 1.5, y) * -.014 + .01; let d = smin(ell(x, y - 1.27, b, .138, .2, .098), ell(x, y - .9, z, .148, .2, .118), .1); d = smin(d, cap(a, y, b, [.03, 1.44, 0], [.142, 1.395, 0], .045, .043), .05); d = smin(d, ell(a - .055, y - 1.265, z - .06, .06, .062, .05), .04); d = smin(d, ell(x, y - 1.44, z + .012, .078, .05, .07), .04);
+  let arm = smin(cap(a, y, z, [.168, 1.375, -.002], [.22, 1.12, -.02], .045, .038), cap(a, y, z, [.22, 1.12, -.02], [.25, .85, .035], .038, .031), .03); arm = smax(arm, .865 - y - (z - .03) * .2, .006); d = smax(d, .83 - y, .008); return smin(d, arm, .024);
+}
+const skirtR = (y) => mix(.182, .15, ss(.48, 1, y));
+const skirt = (x, y, z) => { const r = skirtR(y); return smax(smax((Math.hypot(x, z / .78) - r) * .85, y - 1.0, .01), .475 - y, .006); };
+const skirtFold = (x, y, z) => .0042 * Math.sin(Math.atan2(x, z) * 15) * (1 - ss(.55, .9, y));
+const STANCE = [[[-.066, .6, 0], [-.07, .47, .006], [-.066, .075, -.02]], [[.066, .6, .01], [.078, .47, .03], [.084, .075, .012]]];
+function bareLegs(x, y, z) { let d = 9; for (const [h, k, f] of STANCE) d = Math.min(d, smin(smin(cap(x, y, z, h, k, .06, .046), cap(x, y, z, k, f, .046, .027), .03), ell(x - k[0], y - .34, z - mix(k[2], f[2], .35) + .016, .038, .1, .042), .04)); return d; }
+function pump(x, y, z) { let d = smin(ell(x, y - .032, z - .075, .036, .026, .062), ell(x, y - .058, z + .03, .029, .032, .042), .05); d = smax(d, -ell(x, y - .085, z - .012, .024, .034, .062), .006); return smax(Math.min(d, cap(x, y, z, [0, .05, -.048], [0, .0, -.05], .014, .0095)), -y, .003); }
+function longHair(x, y, z) {
+  const a = Math.abs(x); let d = smin(ell(x, y - 1.668, z - .006, .09, .092, .106), ell(x, y - 1.6, z + .035, .082, .09, .062), .05); d = smin(d, cap(x * .6, y, z * 1.05, [0, 1.6, -.045], [0, 1.315, -.085], .05, .05) , .05); // 頭、背中へ流れる髪
+  d = smin(d, cap(a, y, z, [.078, 1.65, .03], [.087, 1.43, .035], .021, .011), .03); d = smax(d, -ell(x, y - 1.585, z - .13, .07, .098, .1), .014); d = smax(d, -ell(x, y - 1.47, z - .05, .062, .07, .09), .02); // 横の髪、顔まわり
+  return smin(d, cap(x, y, z, [.02, 1.728, .085], [-.052, 1.688, .1], .016, .01), .02); // 前髪
+}
+const humans = {}; // 一度作った形は使い回す
+export function makeHuman(who = 'm') { return humans[who] ||= breathe(who === 'f' ? woman() : man()); }
+function woman() {
+  const wine = '#8f3348', skin = '#eabd98', stocking = '#c08a70', bagC = '#c98a4b', edge = '#7d4d24', cloth = (c, k = 1) => (x, y, z) => tmp.set(c).multiplyScalar(k + .05 * Math.sin(x * 420) * Math.sin(y * 60)).clone(), hx = .25, hy = .868, bx = hx - .01;
+  const g = merge([
+    [sculpt(blazer, [-.31, .8, -.16], [.31, 1.52, .16], .0155, cloth(wine), jacketFold), null], [sculpt(skirt, [-.2, .45, -.16], [.2, 1.02, .16], .0165, cloth('#2d2c40'), skirtFold), null], [sculpt(bareLegs, [-.14, .04, -.09], [.15, .68, .1], .0115, stocking), null],
+    ...STANCE.map(([, , f], i) => [sculpt(pump, [-.05, -.012, -.085], [.05, .11, .15], .0085, '#5b1f2c'), null, { p: [f[0], 0, f[2]], r: [0, i ? .22 : -.08, 0] }]),
+    [sculpt(headSkin, [-.105, 1.4, -.1], [.105, 1.76, .155], .0095, skin), null], [sculpt(longHair, [-.135, 1.23, -.17], [.135, 1.8, .14], .0098, (x, y) => tmp.set('#2c1812').lerp(C('#6e4129'), ss(1.3, 1.78, y) * .7).clone(), strands), null], ...face('#c8505a'),
+    ...[-1, 1].map(s => [sculpt((x, y, z) => hand(x * s, y, z, s > 0), [-.06, -.16, -.055], [.06, .045, .07], .0068, skin), null, { p: [s * hx, hy, .035], s: [.9, .94, .9] }]),
+    // ブラウスのえり、そで口、ボタン、小ぶりのバッグ
+    [new THREE.CylinderGeometry(.055, .082, .07, 24, 1, true), '#fff4e2', { p: [0, 1.478, -.004], r: [.2, 0, 0] }], [panel(blazer, 1.27, 1.475, () => 0, t => .002 + t * .098, .003), '#fff4e2'], ...[-1, 1].map(s => [panel(blazer, 1.25, 1.472, t => s * (.004 + t * .062), t => .012 + .03 * Math.sin(Math.min(1, t * 1.15) * Math.PI * .8), .006), '#782838']), [panel(blazer, .84, 1.25, () => .004, () => .0035, .002), '#5f1e2c'], ...[-1, 1].map(s => [new THREE.CylinderGeometry(.029, .029, .028, 16), '#fff4e2', { p: [s * hx, .855, .034], r: [-.2, 0, 0] }]), ...[1.08, 1.0].map(y => [new THREE.SphereGeometry(.0075, 8, 6), '#e6c27a', { p: [-.014, y, onto(blazer, -.014, y) + .003] }]),
+    [new RoundedBoxGeometry(.085, .18, .26, 3, .022), bagC, { p: [bx, .615, .035] }], [new RoundedBoxGeometry(.092, .075, .266, 3, .018), edge, { p: [bx, .672, .035] }], [new THREE.BoxGeometry(.1, .024, .03), '#e6c27a', { p: [bx, .64, .035] }], [new THREE.TorusGeometry(.066, .0072, 8, 20, Math.PI), edge, { p: [bx, .706, .035], r: [0, Math.PI / 2, 0] }],
+  ]); return g.scale(.95, .95, .95);
+}
+function man() {
   const suit = '#2b3350', skin = '#e3b08a', tan = '#6a3f25', edge = '#3f2415', cloth = (k) => (x, y, z) => tmp.set(suit).multiplyScalar(k + .05 * Math.sin(x * 420) * Math.sin(y * 60)).clone(), B = (w, h, d) => new THREE.BoxGeometry(w, h, d), bag = new RoundedBoxGeometry(.095, .27, .39, 3, .018), hx = .25, hy = .868;
   const g = merge([
     [sculpt(jacket, [-.32, .69, -.17], [.32, 1.53, .17], .0165, cloth(1), jacketFold), null], [sculpt(trousers, [-.2, .02, -.15], [.22, 1.0, .16], .0175, cloth(.72), trouserFold), null],
     ...LEGS.map(([, , f], i) => [sculpt(shoe, [-.065, -.012, -.105], [.065, .115, .19], .0105, (x, y) => tmp.set(y < .018 ? '#0d0908' : '#2a1913').clone()), null, { p: [f[0], 0, f[2]], r: [0, i ? .3 : -.1, 0] }]),
     [sculpt(headSkin, [-.105, 1.4, -.1], [.105, 1.76, .155], .0095, skin), null], [sculpt(hairCap, [-.125, 1.53, -.135], [.125, 1.8, .13], .0092, (x, y) => tmp.set('#1b1614').lerp(C('#3d2c22'), ss(1.6, 1.78, y) * .5).clone(), strands), null],
-    ...[-1, 1].map(s => [sculpt((x, y, z) => hand(x * s, y, z, s > 0), [-.06, -.16, -.055], [.06, .045, .07], .0068, skin), null, { p: [s * hx, hy, .035] }]),
+    ...face('#b4655a'), ...[-1, 1].map(s => [sculpt((x, y, z) => hand(x * s, y, z, s > 0), [-.06, -.16, -.055], [.06, .045, .07], .0068, skin), null, { p: [s * hx, hy, .035] }]),
     // ワイシャツと上着のえり、そで口
-    [new THREE.CylinderGeometry(.06, .082, .09, 24, 1, true), '#f2eee4', { p: [0, 1.483, -.008], r: [.16, 0, 0] }], [new THREE.CylinderGeometry(.068, .098, .075, 28, 1, true), '#27304c', { p: [0, 1.472, -.012], r: [.16, 0, 0] }], [new THREE.TorusGeometry(.0655, .0042, 6, 28), '#27304c', { p: [0, 1.509, -.006], r: [Math.PI / 2 + .16, 0, 0] }], ...[-1, 1].map(s => [new THREE.CylinderGeometry(.0335, .0335, .03, 16), '#f2eee4', { p: [s * hx, .853, .034], r: [-.2, 0, 0] }]),
+    [new THREE.CylinderGeometry(.06, .082, .09, 24, 1, true), '#f2eee4', { p: [0, 1.483, -.008], r: [.16, 0, 0] }], [new THREE.CylinderGeometry(.068, .098, .075, 28, 1, true, .6, Math.PI * 2 - 1.2), '#27304c', { p: [0, 1.472, -.012], r: [.16, 0, 0] }], [new THREE.TorusGeometry(.0655, .0042, 6, 28, Math.PI * 2 - 1.2), '#27304c', { p: [0, 1.509, -.006], r: [Math.PI / 2 + .16, 0, Math.PI / 2 + .6] }], ...[-1, 1].map(s => [new THREE.CylinderGeometry(.0335, .0335, .03, 16), '#f2eee4', { p: [s * hx, .853, .034], r: [-.2, 0, 0] }]),
+    // 胸もとのシャツ、ネクタイ、下えり、合わせ目、ボタン
+    [panel(jacket, 1.2, 1.475, () => 0, t => .002 + t * .112, .003), '#f2eee4'], [panel(jacket, 1.205, 1.455, () => 0, t => .006 + .03 * (1 - t) * ss(0, .12, t) + .012, .0065), '#a3402f'], [panel(jacket, 1.45, 1.478, () => 0, () => .026, .009), '#8c3426'], ...[-1, 1].map(s => [panel(jacket, 1.17, 1.472, t => s * (.004 + t * .07), t => .012 + .036 * Math.sin(Math.min(1, t * 1.15) * Math.PI * .8), .008), '#232a44']), [panel(jacket, .75, 1.17, () => .004, () => .004, .002), '#161b2e'], ...[1.12, 1.02].map(y => [new THREE.SphereGeometry(.0085, 8, 6), '#11141f', { p: [-.016, y, onto(jacket, -.016, y) + .003] }]),
     // 通勤かばん
     [bag, tan, { p: [hx - .02, .6, .035] }], [B(.1, .012, .395), edge, { p: [hx - .02, .665, .035] }], ...[-1, 1].flatMap(s => [[B(.102, .2, .028), edge, { p: [hx - .02, .635, .035 + s * .115] }], [B(.108, .03, .034), '#c9a45c', { p: [hx - .02, .655, .035 + s * .115] }], [new THREE.CylinderGeometry(.007, .007, .05, 8), edge, { p: [hx - .02, .752, .035 + s * .062] }]]), [new THREE.CapsuleGeometry(.0095, .115, 4, 10), edge, { p: [hx - .02, .778, .035], r: [Math.PI / 2, 0, 0] }],
-  ]);
+  ]); return g;
+}
+function breathe(g) {
   const p = g.attributes.position, b = new Float32Array(p.count); for (let i = 0; i < p.count; i++) { const y = p.getY(i); b[i] = Math.abs(p.getX(i)) < .19 ? ss(1.02, 1.25, y) * (1 - ss(1.38, 1.46, y)) : 0; } g.setAttribute('aBreath', new THREE.BufferAttribute(b, 1)); return g; // 呼吸で胸と背中だけがわずかに動く
 }

@@ -4,7 +4,7 @@ import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeSky } from './sky.js';
 import { makeCat, makeHuman, magicMaterial } from './cat.js';
-import { smooth, lerp, clamp } from './util.js';
+import { smooth, lerp, clamp, damp } from './util.js';
 
 // 變貓開場：水面、巨月、鳥居、魔法陣；人形化成金粉，再聚返做一隻貓。
 export const INTRO_LEN = 11.6;
@@ -19,7 +19,7 @@ function circleTex() { // 魔法陣：同心圓 + 貓掌 + 星形
   x.lineWidth = 3; for (const o of [0, Math.PI / 6]) for (let k = 0; k < 2; k++) { x.beginPath(); for (let i = 0; i < 3; i++) { const a = o + k * Math.PI / 3 + i * Math.PI * 2 / 3 - Math.PI / 2; x[i ? 'lineTo' : 'moveTo'](Math.cos(a) * 352, Math.sin(a) * 352); } x.closePath(); x.stroke(); } paw(104); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
-export function makeIntro(renderer) {
+export function makeIntro(renderer, who = 'm') {
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(46, 1, .03, 300), sky = makeSky(renderer, new THREE.Vector3(0, .06, -1), .985, 512); scene.background = sky; scene.environment = sky; scene.environmentIntensity = 1.1;
   const add = THREE.AdditiveBlending, glow = glowTex();
   // 光
@@ -37,12 +37,13 @@ export function makeIntro(renderer) {
   // 水燈籠
   const lamps = []; { const g = new THREE.BoxGeometry(.2, .24, .2), bg = new THREE.BoxGeometry(.27, .035, .27), bm = new THREE.MeshStandardMaterial({ color: '#4a2c1a' }); const cs = ['#ffb45a', '#ff8e4a', '#ffd48a', '#ff9f6e']; for (let i = 0; i < 26; i++) { const o = new THREE.Group(), m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(cs[i % 4]).multiplyScalar(1.15) })); m.position.y = .15; const b = new THREE.Mesh(bg, bm); b.position.y = .02; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: cs[i % 4], blending: add, depthWrite: false, opacity: .5 })); s.scale.set(1.1, 1.1, 1); s.position.y = .15; o.add(m, b, s); const side = i % 2 ? 1 : -1; o.position.set(side * (.95 + (i * .618 % 1) * (2.2 + i * .28)), 0, 1.6 - i * 1.15); o.userData = { x: o.position.x, z: o.position.z, p: i * 1.7 }; scene.add(o); lamps.push(o); } }
   // 主角
-  const hg = makeHuman(), hMat = magicMaterial({ rim: '#ffb06a', rimK: 1.2, cut: -9 }), human = new THREE.Mesh(hg, hMat); human.rotation.y = Math.PI; scene.add(human);
+  const SIDE = 5, hMat = magicMaterial({ rim: '#ffb06a', rimK: 1.2, cut: -9, fur: .45 }), humans = {}, body = (k) => { if (!humans[k]) { const m = humans[k] = new THREE.Mesh(makeHuman(k), hMat); m.rotation.y = Math.PI; m.visible = false; m.userData.to = m.position.x = k === who ? 0 : SIDE; scene.add(m); } return humans[k]; }; body(who).visible = true; let drag = 0; // 選ばれた人だけが中央に立つ
   const cat = makeCat({ rim: '#ffb877', rimK: .5, cut: -9, dir: -1 }); cat.group.visible = false; scene.add(cat.group);
   // 粒子：由人形表面飛去貓形表面
-  const N = 6000, pu = { uP: { value: 0 }, uT: { value: 0 }, uPx: { value: 1 } };
-  { const a = new THREE.Mesh(hg.clone().rotateY(Math.PI)), b = new THREE.Mesh(mergeGeometries(cat.sample())), sa = new MeshSurfaceSampler(a).build(), sb = new MeshSurfaceSampler(b).build(), p = new Float32Array(N * 3), q = new Float32Array(N * 3), r = new Float32Array(N * 4), v = new THREE.Vector3(); for (let i = 0; i < N; i++) { sa.sample(v); v.toArray(p, i * 3); sb.sample(v); v.toArray(q, i * 3); for (let k = 0; k < 4; k++) r[i * 4 + k] = Math.random(); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aTo', new THREE.BufferAttribute(q, 3)); g.setAttribute('aR', new THREE.BufferAttribute(r, 4)); const m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: pu, transparent: true, depthWrite: false, blending: add, vertexShader: `attribute vec3 aTo; attribute vec4 aR; uniform float uP,uT,uPx; varying float vA; varying vec3 vC;
+  const N = 6000, from = new THREE.BufferAttribute(new Float32Array(N * 3), 3), sampleHuman = () => { const s = new MeshSurfaceSampler(new THREE.Mesh(makeHuman(who).clone().rotateY(Math.PI))).build(), v = new THREE.Vector3(); for (let i = 0; i < N; i++) { s.sample(v); from.setXYZ(i, v.x, v.y, v.z); } from.needsUpdate = true; }; sampleHuman();
+  const pu = { uP: { value: 0 }, uT: { value: 0 }, uPx: { value: 1 } };
+  { const b = new THREE.Mesh(mergeGeometries(cat.sample())), sb = new MeshSurfaceSampler(b).build(), q = new Float32Array(N * 3), r = new Float32Array(N * 4), v = new THREE.Vector3(); for (let i = 0; i < N; i++) { sb.sample(v); v.toArray(q, i * 3); for (let k = 0; k < 4; k++) r[i * 4 + k] = Math.random(); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', from); g.setAttribute('aTo', new THREE.BufferAttribute(q, 3)); g.setAttribute('aR', new THREE.BufferAttribute(r, 4)); const m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: pu, transparent: true, depthWrite: false, blending: add, vertexShader: `attribute vec3 aTo; attribute vec4 aR; uniform float uP,uT,uPx; varying float vA; varying vec3 vC;
       void main(){ float d=position.y/1.75*.3+aR.x*.26; float t=clamp((uP-d)/(1.-.56),0.,1.); float e=t*t*(3.-2.*t); vec3 p=mix(position,aTo,e); float b=sin(3.14159*t); float an=e*(7.+aR.y*6.)+b*aR.z*1.5; float rad=b*(.28+aR.y*aR.y*1.05); p.xz+=vec2(cos(an+aR.w*6.28),sin(an+aR.w*6.28))*rad; p.y+=b*(aR.z*.95-.1)+sin(uT*3.+aR.w*9.)*.02*b; vA=step(.0001,t)*(1.-smoothstep(.93,1.,t))*.62*(.5+.5*sin(uT*9.+aR.w*40.)); vC=mix(vec3(1.,.62,.22),mix(vec3(1.,.92,.7),vec3(1.,.45,.55),step(.82,aR.z)),aR.y); vec4 mv=modelViewMatrix*vec4(p,1.); gl_PointSize=uPx*(2.2+pow(aR.x,4.)*13.)*(1.+b*.4)/-mv.z; gl_Position=projectionMatrix*mv; }`, fragmentShader: 'varying float vA; varying vec3 vC; void main(){ float d=length(gl_PointCoord-.5)*2.; float a=exp(-d*d*4.5)-.011; if(a<=0.) discard; gl_FragColor=vec4(vC*1.25,a*vA); }' })); m.frustumCulled = false; scene.add(m); }
   // 螢火
   const fu = { uT: { value: 0 }, uPx: { value: 1 } }; { const n = 130, p = new Float32Array(n * 3), r = new Float32Array(n); for (let i = 0; i < n; i++) { p[i * 3] = (Math.random() - .5) * 9; p[i * 3 + 1] = Math.random() * 4; p[i * 3 + 2] = 2 - Math.random() * 14; r[i] = Math.random(); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aR', new THREE.BufferAttribute(r, 1)); const m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: fu, transparent: true, depthWrite: false, blending: add, vertexShader: 'attribute float aR; uniform float uT,uPx; varying float vA; void main(){ vec3 p=position; p.x+=sin(uT*.5+aR*30.)*.3; p.y+=sin(uT*.7+aR*50.)*.25; vA=.35+.65*pow(.5+.5*sin(uT*1.6+aR*60.),3.); vec4 mv=modelViewMatrix*vec4(p,1.); gl_PointSize=uPx*(8.+aR*14.)/-mv.z; gl_Position=projectionMatrix*mv; }', fragmentShader: 'varying float vA; void main(){ float d=length(gl_PointCoord-.5)*2.; gl_FragColor=vec4(1.,.82,.45,max(0.,exp(-d*d*5.)-.007)*vA); }' })); m.frustumCulled = false; scene.add(m); }
@@ -58,16 +59,20 @@ export function makeIntro(renderer) {
   const look = new THREE.Vector3(); let pet = 0;
   return {
     scene, cam, cat,
+    prepare(k) { body(k); }, // もう一人を先に作っておく
+    drag(x) { drag = x; },
+    choose(k, dir) { if (k === who) return; body(who).userData.to = dir * SIDE; const n = body(k); if (!n.visible) n.position.x = -dir * SIDE; n.userData.to = 0; n.visible = true; who = k; sampleHuman(); }, // dir = 流れる方向（右 = 1）
     resize(w, h, pr) { cam.aspect = w / h; cam.fov = w < h ? 50 : 38; cam.updateProjectionMatrix(); pu.uPx.value = fu.uPx.value = h * pr / 900 * 3.4; },
     // t < 0 = 標題畫面（人企定望月）；t >= 0 = 變身過程
     update(t, time, dt) {
+      for (const k in humans) { const m = humans[k], u = m.userData.to + (k === who ? drag : 0); m.position.x = damp(m.position.x, t < 0 ? u : 0, 9, dt); m.visible = k === who ? t < 5.3 : Math.abs(m.position.x) < SIDE - .05 && t < 0; }
       water.material.uniforms.uT.value = time; pu.uT.value = fu.uT.value = time; const T = Math.max(0, t);
       for (const o of lamps) { o.position.x = o.userData.x + Math.sin(time * .22 + o.userData.p) * .12; o.position.z = o.userData.z + Math.sin(time * .13 + o.userData.p * 2) * .2; o.position.y = Math.sin(time * 1.1 + o.userData.p) * .012; o.rotation.y = time * .1 + o.userData.p; }
       const c = smooth(1.2, 2.8, T), cf = 1 - smooth(8.6, 10.5, T); circ.forEach((m, i) => { m.rotation.z = (i ? -1 : 1) * (time * .35 + smooth(2, 7, T) * 5); m.scale.setScalar(.01 + c * (1 + .05 * Math.sin(time * 3 + i)) * lerp(1, .62, smooth(5.2, 7, T))); m.material.opacity = c * cf * (.75 + .25 * Math.sin(time * 5 + i * 2)); });
       key.intensity = .55 + smooth(7, 8, T) * 1.5; gold.intensity = (c * 2.6 + smooth(3, 6.4, T) * 5) * (1 - smooth(6.9, 8.4, T)) + c * 1.2 * cf; water.material.uniforms.uG.value = c * cf * (1 + smooth(3, 6.6, T) * 1.4);
       for (const r of ribbons) { r.userData.u.uH.value = clamp((T - 2.3 - r.userData.d) / 2.4, 0, 1) * 1.6; r.rotation.y = time * .9; r.visible = T > 2.2 && T < 7; }
       beam.material.uniforms.uA.value = smooth(2.6, 4.2, T) * .22 * (1 - smooth(6.6, 7.6, T)) + Math.exp(-((T - 6.85) ** 2) * 9) * .9; beam.scale.x = beam.scale.z = lerp(1.1, .45, smooth(4.2, 6.6, T)) + smooth(6.7, 7.6, T) * 1.2;
-      pu.uP.value = T < 2.8 ? 0 : clamp((T - 2.8) / 4.1, 0, 1); hMat.userData.u.uCut.value = T < 2.8 ? -9 : lerp(-.12, 1.95, smooth(2.8, 5.2, T)); human.visible = T < 5.3;
+      pu.uP.value = T < 2.8 ? 0 : clamp((T - 2.8) / 4.1, 0, 1); hMat.userData.u.uCut.value = T < 2.8 ? -9 : lerp(-.12, 1.95, smooth(2.8, 5.2, T));
       cat.group.visible = T > 5.5; cat.mat.userData.u.uCut.value = T > 7 ? 9 : lerp(-.12, .58, smooth(5.6, 6.8, T)); cat.update(time, dt); cat.head.rotation.y = Math.sin(clamp((T - 7.4) / 2.2, 0, 1) * Math.PI * 2) * .38; cat.head.rotation.x = -.1 + Math.sin(T * 1.4) * .04; for (const o of cat.head.children) if (!o.isMesh || o.material.map) o.visible = T > 6.5;
       burst.material.opacity = Math.exp(-((T - 6.85) ** 2) * 7) * .95 * (T > 5 ? 1 : 0); burst.scale.setScalar(.6 + smooth(6.2, 7.5, T) * 6);
       pet += dt; const wind = 1 + Math.exp(-((T - 7.2) ** 2) * 1.2) * 3; ps.forEach((p, i) => { p.y -= p.v * dt; p.x += (Math.sin(pet * .9 + p.r) * .25 - .16) * dt * wind; if (p.y < 0) { p.y = 4.6; p.x = (Math.random() - .5) * 8; } if (p.x < -4.5) p.x += 9; pm.compose(pv.set(p.x, p.y, p.z), pq.setFromEuler(pe.set(pet * 1.3 + p.r, p.r * 2 + pet * .7, pet + p.r)), one); petals.setMatrixAt(i, pm); }); petals.instanceMatrix.needsUpdate = true;
