@@ -107,7 +107,7 @@ function setState(s) {
   $('title').hidden = s !== 'title'; $('skip').hidden = s !== 'intro'; $('mapui').hidden = s !== 'map' && s !== 'peek'; $('mapcard').hidden = s !== 'map'; $('peekbar').hidden = s !== 'peek'; $('hud').hidden = !['play', 'faint', 'peek'].includes(s); $('pad').hidden = s !== 'play'; $('tools').hidden = $('meow').hidden = $('jump').hidden = s !== 'play'; if (wave && s !== 'play') wave.visible = false; $('night').style.opacity = 0; if (kitty) kitty.head.rotation.x = 0; if (hero) { hero.group.visible = false; showKitty(9); } $('end').hidden = true; $('whiskers').classList.toggle('on', s === 'play');
   if (s !== 'play') { $('hurt').style.opacity = 0; if (s !== 'faint') $('toast').classList.remove('on'); }
   if (sun) { sun.shadow.autoUpdate = s !== 'map' && s !== 'peek'; sun.shadow.needsUpdate = true; } // 俯瞰時陰影只畫一次，慳返一半運算
-  if (fish) fish.group.visible = s !== 'map' && s !== 'peek'; if (dogs) dogs.group.visible = fish.group.visible; $('dogmark').hidden = true; // 地図には出さない
+  if (fish) fish.group.visible = s !== 'map' && s !== 'peek'; if (dogs) dogs.group.visible = fish.group.visible; $('dogmark').hidden = true; $('faint').hidden = s !== 'faint'; // 地図には出さない
   paws && (paws.group.visible = s === 'play'); if (s !== 'intro') caption('');
   if (s === 'intro') { snd.sparkle(); G.cue = 0; }
   if (s === 'map' || s === 'peek') { kitty.group.visible = s === 'map'; fitMap(); shadowAt(0, 0, 84); }
@@ -125,7 +125,10 @@ function hud() { $('hearts').innerHTML = Array.from({ length: lv().hp }, (_, i) 
 const rest = () => lv().limit - G.play; // 残り時間（秒）
 function clock() { // 簡單：経過、普通：経過 / 制限、困難：残り
   const l = lv(), two = (s) => fmt(s).padStart(5, '0'), t = l.countdown ? two(Math.ceil(Math.max(0, rest()))) : two(G.play) + (l.limit ? ` / ${two(l.limit)}` : ''), c = $('clock'), low = l.limit > 0 && rest() <= l.warn; if (c.textContent === t) return;
-  c.textContent = t; c.classList.toggle('warn', low && !l.countdown); c.classList.toggle('danger', low && l.countdown); if (low && l.countdown && G.state === 'play') snd.tick();
+  c.textContent = t; c.classList.toggle('warn', low && !l.countdown); c.classList.toggle('danger', low && l.countdown); if (low && l.countdown && (G.state === 'play' || G.state === 'faint')) snd.tick();
+}
+function passTime(dt) { // 時計を進める。時間切れなら失敗にして true を返す
+  G.play += dt; clock(); if (!lv().limit || rest() > 0) return false; G.play = lv().limit; setState('fail'); return true;
 }
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -209,7 +212,7 @@ function onHit(dx, dz, p) {
 }
 
 function stepPlay(dt) {
-  const c = CFG.cat, f = ui.get('up'), k = ui.get('down'), l = ui.get('left'), r = ui.get('right'); G.play += dt; G.inv = Math.max(0, G.inv - dt); G.hurt = Math.max(0, G.hurt - dt); stepMeow(dt); clock(); if (lv().limit && rest() <= 0) { G.play = lv().limit; return setState('fail'); }
+  const c = CFG.cat, f = ui.get('up'), k = ui.get('down'), l = ui.get('left'), r = ui.get('right'); G.inv = Math.max(0, G.inv - dt); G.hurt = Math.max(0, G.hurt - dt); stepMeow(dt); if (passTime(dt)) return;
   G.held = f ? G.held + dt : 0; const want = f ? (cat.wall ? c.wallWalk : lerp(c.walk, c.run, smooth(c.runAfter, c.runAfter + .9, G.held))) : k ? -c.back : 0; if (cat.y) G.held = 0; cat.v = damp(cat.v, want, c.accel, dt); cat.w = damp(cat.w, (l ? c.turn : 0) - (r ? c.turn : 0), c.turnAccel, dt); if (!cat.jump) cat.yaw += cat.w * dt;
   const fx = -Math.sin(cat.yaw), fz = -Math.cos(cat.yaw), ox = cat.x, oz = cat.z; if (cat.jump) stepJump(dt); else if (cat.wall) stepWall(dt, f, l || r); else { cat.x += (fx * cat.v + cat.kx) * dt; cat.z += (fz * cat.v + cat.kz) * dt; } cat.kx = damp(cat.kx, 0, 6, dt); cat.kz = damp(cat.kz, 0, 6, dt);
   people.update(dt, cat, fx, fz, onHit, GUARD()); if (G.state !== 'play') return; stepDogs(dt); if (G.state !== 'play') return; const air = cat.y > 0 || !!cat.jump, bump = !air && city.colliders.resolve(cat, cat.r, true); $('jump').classList.toggle('wait', !jumpTarget());
@@ -225,9 +228,11 @@ function stepPlay(dt) {
 }
 
 function stepPeek(dt) { const T = CFG.peekTime; people.update(dt * .25, { x: cat.x, z: cat.z, r: -9 }, 0, 1, () => { }); $('peekbar').firstElementChild.style.transform = `scaleX(${clamp(1 - G.t / T, 0, 1)})`; pins(); lids(Math.max(1 - G.t / .3, smooth(T - .3, T, G.t), 0)); if (G.t >= T) { setState('play'); G.open = .4; } }
-function stepFaint() { // 體力用晒：縮埋一陣，喺附近安全位置再起步
-  const t = G.t; cam.position.y = lerp(cat.eye, .09, smooth(0, .5, t)); cam.rotation.z = smooth(0, .5, t) * .5; lids(t < 2.1 ? smooth(.4, 1.1, t) : 1); if (t > .9 && !G.slept) { G.slept = true; toast('縮埋一角，抖返啖氣…', 2); }
-  if (t > 2.6) { G.slept = false; G.hp = lv().hp; G.play += 8; G.inv = 2.5; G.hurt = 0; Object.assign(cat, G.safe, { y: 0, wall: null, jump: null, v: 0, w: 0, kx: 0, kz: 0 }); people.reset(cat.x, cat.z, -Math.sin(cat.yaw), -Math.cos(cat.yaw)); hud(); dogs.calmDown(); setState('play'); G.open = .7; }
+function stepFaint(dt) { // 體力用晒：倒數完先喺附近安全位置再起步
+  const T = CFG.faintTime, left = Math.max(0, T - G.t), b = $('faint').firstElementChild; b.textContent = Math.ceil(left) || 1; b.style.setProperty('--p', left / T); if (passTime(dt)) return;
+  people.update(dt, { x: cat.x, z: cat.z, r: -9 }, -Math.sin(cat.yaw), -Math.cos(cat.yaw), () => { }, [cat.x, cat.z, .8]); dogs.update(dt, G.time, { x: 999, z: 999, y: 0 }, true, 0, () => false);
+  const t = G.t; cam.position.y = lerp(cat.eye, .09, smooth(0, .5, t)); cam.rotation.z = smooth(0, .5, t) * .5; lids(Math.max(smooth(.3, 1, t) * .62, smooth(T - .4, T - .05, t)));
+  if (t >= T) { G.hp = lv().hp; G.inv = 2.5; G.hurt = 0; Object.assign(cat, G.safe, { y: 0, wall: null, jump: null, v: 0, w: 0, kx: 0, kz: 0 }); people.reset(cat.x, cat.z, -Math.sin(cat.yaw), -Math.cos(cat.yaw)); hud(); dogs.calmDown(); setState('play'); G.open = .7; }
 }
 // ───────── 猫から人へ戻る ─────────
 function makeHero() { // 人の体 + まわりを回る金の粒

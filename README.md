@@ -30,3 +30,9 @@ npm run build:single   # 輸出單一檔案 dist-single/index.html
 | `src/controls.js` | 觸控掣同鍵盤 |
 
 模型、貼圖同聲音都係程式生成，冇用外部素材。字型由 Google Fonts 載入：Chiron GoRound TC、Dela Gothic One。
+
+## 版權
+
+© 2026 gamenekokaeri。保留所有權利，詳情睇 [LICENSE](LICENSE)。歡迎玩同睇 code，但未經同意唔可以複製、修改或者再發佈。
+
+用到嘅開源軟件同字型，睇 [public/licenses.txt](public/licenses.txt)。

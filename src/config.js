@@ -34,6 +34,7 @@ export const CFG = {
   eatRange: 0.4,        // この距離まで近づくと煮干しを食べる
   startSafe: 3,         // 歩き始めの数秒は蹴られない（通行人も避けて通る）
   knock: 4.2,           // 被踢開嘅初速
+  faintTime: 5,         // 気絶してから目を覚ますまでの秒数（時計は進む）
   peekTime: 4.5,
 
   people: {

@@ -31,6 +31,7 @@ addEventListener('error', function (e) {
   <header><h1><span>貓貓</span><span>返屋企</span></h1><p>放工行過神社，忽然變咗隻貓。</p></header>
   <button class="who" id="prev" aria-label="換另一個人"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><button class="who" id="next" aria-label="換另一個人"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
   <div><div class="levels" role="radiogroup" aria-label="難度"><button role="radio" data-l="easy">簡單</button><button role="radio" data-l="normal">普通</button><button role="radio" data-l="hard">困難</button></div><button id="start" class="btn" disabled>準備緊條街…</button><p id="dots" role="status" aria-label="男仔"><i></i><i></i></p></div>
+  <small id="credit">© 2026 gamenekokaeri　<a href="./licenses.txt" target="_blank" rel="noopener">版權資料</a></small>
 </section>
 
 <p id="caption" aria-live="polite"></p>
@@ -55,6 +56,7 @@ addEventListener('error', function (e) {
     <button data-k="right" aria-label="右轉"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
     <button data-k="down" aria-label="後退"><svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg></button>
   </div>
+  <p id="faint" role="timer" hidden><b></b><span>暈咗…</span></p>
   <div id="dogmark" aria-hidden="true" hidden><i></i><svg viewBox="0 0 48 48"><path fill="#d48a43" d="M9 5 20 12h8L39 5l2 18c0 12-8 19-17 19S7 35 7 23Z"/><path fill="#fff0d8" d="M11 27c4-5 8-3 13-6 5 3 9 1 13 6-1 9-7 14-13 14s-12-5-13-14Z"/><circle cx="17" cy="22" r="2.6" fill="#1d1512"/><circle cx="31" cy="22" r="2.6" fill="#1d1512"/><ellipse cx="24" cy="29" rx="3.4" ry="2.5" fill="#1d1512"/><path d="M18 34q3 2.500 6-1 3 3.500 6 1" fill="none" stroke="#5a2d16" stroke-width="1.800" stroke-linecap="round"/></svg></div>
   <button id="jump" aria-label="跳上圍牆，落返地面">跳</button>
   <button id="meow" aria-label="喵，叫停路人">喵</button>
