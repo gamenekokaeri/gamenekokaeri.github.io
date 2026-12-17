@@ -52,19 +52,22 @@ const OUTFITS = [
 export class People {
   constructor(scene, mats, colliders, audio) {
     this.col = colliders; this.audio = audio; this.list = []; this.group = new THREE.Group(); scene.add(this.group);
-    const n = CFG.people.count + CFG.people.bikes, g = GEO(); this.inst = {};
+    const n = CFG.people.bikes + Math.max(...Object.values(CFG.levels).map(l => l.people)), g = GEO(); this.inst = {};
     const cloth = new THREE.MeshLambertMaterial({ map: mats.textures.cloth, side: THREE.DoubleSide }), skin = new THREE.MeshLambertMaterial({}), face = new THREE.MeshLambertMaterial({ vertexColors: true }), shoe = new THREE.MeshStandardMaterial({ roughness: .42, envMap: mats.paint.envMap, envMapIntensity: .6 });
     for (const k in g) { const m = new THREE.InstancedMesh(g[k], ['shoe', 'sole', 'bag'].includes(k) ? shoe : k === 'head' ? face : ['bare', 'hair', 'hand'].includes(k) ? skin : cloth, n * COUNT[k]); m.frustumCulled = false; m.castShadow = !['hair', 'hand', 'sole', 'sh', 'pelvis', 'bag'].includes(k); m.receiveShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, col('#ffffff')); this.inst[k] = m; this.group.add(m); }
     { const tmp = new THREE.Group(), b = new Builder({ box() {}, circle() {}, crouch: [] }, { uv: {} }); bikeGeo(b, '#3f6fa8'); b.build(tmp, mats); this.bikes = tmp.children.map(m => { const i = new THREE.InstancedMesh(m.geometry, m.material, CFG.people.bikes); i.frustumCulled = false; i.castShadow = true; this.group.add(i); return i; }); }
     this.edges = [];
     for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) { if (j < 5 && this.open(i, j, i, j + 1)) this.edges.push([i, j, i, j + 1, ROADS_X[i].shop ? 3 : 1]); if (i < 3) this.edges.push([i, j, i + 1, j, 1]); }
     this.M = new THREE.Matrix4(); this.R = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.E = new THREE.Euler(); this.V = new THREE.Vector3(); this.S = new THREE.Vector3();
-    for (let i = 0; i < n; i++) this.list.push(this.make(i, i >= CFG.people.count));
+    for (let i = 0; i < n; i++) this.list.push(this.make(i, i < CFG.people.bikes)); this.setLevel(CFG.levels.normal);
+  }
+  setLevel(l) { // 自転車が先頭、使わない人は末尾なので、描画数を減らすだけで消える
+    const n = CFG.people.bikes + l.people; for (const p of this.list) { p.idle = p.i >= n; if (p.idle) p.off = true; p.v = p.v0 * l.speed; p.aware = p.heed < l.aware; } for (const k in this.inst) this.inst[k].count = n * COUNT[k];
   }
   open(i, j, i2, j2) { return i !== i2 || !CLOSED.some(c => c[0] === i && Math.min(j, j2) === c[1]); }
   make(i, bike) {
-    const o = OUTFITS[bike ? 1 : i % 5 < 2 ? 0 : i % 5 < 4 ? 1 : 2](), kid = !bike && i % 9 === 8;
-    const p = { i, bike, o, s: kid ? rnd(.66, .78) : rnd(.93, 1.06), phase: rnd(0, 6), v: bike ? CFG.people.bikeSpeed * rnd(.9, 1.15) : rnd(...CFG.people.speed) * (kid ? 1.15 : 1), aware: Math.random() < CFG.people.awareRatio, x: 0, z: 0, yaw: 0, stuck: 0, side: 0, pause: 0, feet: [{ x: 0, z: 0, swing: false }, { x: 0, z: 0, swing: false }], bell: 0, step: 0 };
+    const kid = !bike && i % 9 === 8, o = OUTFITS[bike || kid ? 1 : i % 5 < 2 ? 0 : i % 5 < 4 ? 1 : 2]();
+    const p = { i, bike, o, s: kid ? rnd(.66, .78) : rnd(.93, 1.06), phase: rnd(0, 6), v0: bike ? CFG.people.bikeSpeed * rnd(.9, 1.15) : rnd(...CFG.people.speed) * (kid ? 1.15 : 1), heed: Math.random(), x: 0, z: 0, yaw: 0, stuck: 0, side: 0, pause: 0, feet: [{ x: 0, z: 0, swing: false }, { x: 0, z: 0, swing: false }], bell: 0, step: 0 };
     const set = (k, a, c) => { const m = this.inst[k]; for (let q = 0; q < COUNT[k]; q++) m.setColorAt(i * COUNT[k] + q, col(c)); void a; }, skin = pick(SKIN);
     set('thigh', 0, o.pants || skin); set('shin', 0, o.pants || skin); set('bare', 0, o.sock || skin); set('shoe', 0, o.shoe); set('sole', 0, o.sole); set('pelvis', 0, o.pants || o.skirt); set('torso', 0, o.top); set('sh', 0, o.top); set('arm', 0, o.top); set('hand', 0, skin); set('head', 0, skin); set('hair', 0, pick(HAIR)); set('skirt', 0, o.skirt || '#000000'); set('coat', 0, o.top); set('bag', 0, o.bag || '#000000');
     return p;
@@ -87,12 +90,13 @@ export class People {
   detour(p, lat, c, r) { // 立入禁止の円に当たったら横へよけて通り、道幅が足りなければ引き返す
     const m = this.width(p.e) / 2 - .5, s = lat < c ? -1 : 1, t = [c + s * r, c - s * r].find(v => Math.abs(v) <= m); if (t !== undefined) { p.side = t - p.lane; p.hold = 1.5; } else { p.e = [p.e[2], p.e[3], p.e[0], p.e[1]]; this.lane(p); p.side = 0; }
   }
-  reset(px, pz, fx, fz) { for (const p of this.list) this.spawn(p, px, pz, fx, fz, true); }
+  reset(px, pz, fx, fz) { for (const p of this.list) if (!p.idle) this.spawn(p, px, pz, fx, fz, true); }
 
   // cat = {x,z,r}；撞到會 call onHit(dx,dz,person)。avoid = [x,z,r]：過場時唔准人行入嚟
   update(dt, cat, fx, fz, onHit, avoid) {
     const L = this.list, tmp = this._t ||= { x: 0, z: 0 };
     for (const p of L) {
+      if (p.idle) continue;
       if (p.off || Math.hypot(p.x - cat.x, p.z - cat.z) > CFG.people.despawn) { this.spawn(p, cat.x, cat.z, fx, fz); if (p.off) continue; }
       const [dx, dz] = this.dir(p), [nx, nz] = this.node(p.e[2], p.e[3]), remain = (nx - p.x) * dx + (nz - p.z) * dz;
       if (remain < Math.abs(p.lane) + .5) { this.next(p); continue; }
@@ -117,6 +121,7 @@ export class People {
   pose(cat) {
     const R = this.R; let bi = 0;
     for (const p of this.list) {
+      if (p.idle) continue;
       const i = p.i, o = p.o; if (p.off) { R.makeScale(0, 0, 0); for (const k in this.inst) for (let q = 0; q < COUNT[k]; q++) this.inst[k].setMatrixAt(i * COUNT[k] + q, R); if (p.bike) { for (const m of this.bikes) m.setMatrixAt(bi, R); bi++; } continue; }
       R.compose(this.V.set(p.x, 0, p.z), this.Q.setFromEuler(this.E.set(0, p.yaw, 0)), this.S.set(p.s, p.s, p.s));
       const sn = Math.sin(p.yaw), cs = Math.cos(p.yaw), legs = []; let hip = 0, hz = 0;

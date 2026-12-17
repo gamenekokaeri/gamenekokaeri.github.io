@@ -4,7 +4,7 @@ import { CFG, DEBUG } from './config.js';
 import { clamp, lerp, smooth, damp, angDiff } from './util.js';
 import { makeAtlas, makeMaterials, SIGN_FONT, SIGN_TEXT } from './textures.js';
 import { makeSky } from './sky.js';
-import { buildCity } from './city.js';
+import { buildCity, ROADS_X, ROADS_Z } from './city.js';
 import { People } from './people.js';
 import { makeCat, makePaws } from './cat.js';
 import { makeIntro, INTRO_LEN } from './intro.js';
@@ -16,7 +16,7 @@ const SUN = new THREE.Vector3(-.74, .62, .36).normalize();
 const PAW = '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="6" ry="4.8"/><ellipse cx="4.6" cy="10.5" rx="2.2" ry="2.9"/><ellipse cx="9.2" cy="6" rx="2.3" ry="3.1"/><ellipse cx="14.8" cy="6" rx="2.3" ry="3.1"/><ellipse cx="19.4" cy="10.5" rx="2.2" ry="2.9"/></svg>';
 
 // ───────── 狀態：title → intro → map → descend → play（⇄ peek / faint）→ end ─────────
-const G = { state: 'title', t: 0, time: 0, play: 0, hits: 0, hp: CFG.hp, inv: 0, hurt: 0, peeks: CFG.mapPeeks, held: 0, phase: 0, shake: 0, toastT: 0, hintT: 0, stepped: 0 };
+const G = { state: 'title', level: 'normal', start: CFG.start, t: 0, time: 0, play: 0, hits: 0, hp: 0, inv: 0, hurt: 0, peeks: 0, held: 0, phase: 0, shake: 0, toastT: 0, hintT: 0, stepped: 0 };
 const cat = { x: CFG.start.x, z: CFG.start.z, r: CFG.cat.radius, yaw: CFG.start.yaw, v: 0, w: 0, kx: 0, kz: 0, eye: CFG.cat.eye, lx: 0, ly: 0 };
 const snd = new Sound(), ui = new Controls($('pad'), $('gl'));
 let hemi, mats; let R, scene, cam, sun, city, people, kitty, paws, intro, W = 1, H = 1, pr = 1, fogOn = { near: 24, far: 190 };
@@ -41,7 +41,7 @@ async function boot() {
   kitty = makeCat({ rimK: .35, cut: 9, dir: -1 }); scene.add(kitty.group); paws = makePaws(); cam.add(paws.group); paws.group.visible = false; paws.spread = pawSpread();
   resetCat(); shadowAt(0, 0, 80); cam.position.set(0, 60, 0); R.compile(scene, cam); await frame();
   $('start').disabled = false; $('start').textContent = '變做貓';
-  if (DEBUG) window.__g = { G, cat, city, people, ui, R, scene, cam, THREE, step, render, setState, intro: () => intro, sun, snd };
+  if (DEBUG) window.__g = { G, cat, city, people, ui, R, scene, cam, THREE, step, render, setState, startSpots, pickLevel, intro: () => intro, sun, snd };
   window.__ready = true;
 }
 const frame = () => new Promise(r => DEBUG ? setTimeout(r, 0) : requestAnimationFrame(() => setTimeout(r, 0)));
@@ -50,7 +50,25 @@ function resize() {
   W = innerWidth; H = innerHeight; R.setPixelRatio(pr); R.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix(); intro?.resize(W, H, pr); if (paws) paws.spread = pawSpread(); if (G.state === 'map' || G.state === 'peek') fitMap();
 }
 const pawSpread = () => W < H ? .082 : .05; // 縦画面では方向ボタンの左右に肉球を出す
-function resetCat() { const s = CFG.start; Object.assign(cat, { x: s.x, z: s.z, yaw: s.yaw, v: 0, w: 0, kx: 0, kz: 0, eye: CFG.cat.eye }); Object.assign(G, { play: 0, hits: 0, hp: CFG.hp, inv: 0, hurt: 0, peeks: CFG.mapPeeks, held: 0, shake: 0, safe: { x: s.x, z: s.z, yaw: s.yaw } }); placeKitty(cat.x, cat.z, cat.yaw); people?.reset(cat.x, cat.z, -Math.sin(cat.yaw), -Math.cos(cat.yaw)); hud(); }
+const lv = () => CFG.levels[G.level];
+let pick = 'normal'; try { const s = localStorage.getItem('neko-level'); if (CFG.levels[s]) pick = s; } catch { }
+function pickLevel(l) { pick = l; for (const b of document.querySelectorAll('.levels button')) b.setAttribute('aria-checked', b.dataset.l === l); try { localStorage.setItem('neko-level', l); } catch { } }
+
+// ───────── 出発点：難易度の距離に合う道の上から、障害物のない場所を選ぶ ─────────
+function startSpots() {
+  const g = city.info.goal.gate, hx = ROADS_X[3].c, [d0, d1] = lv().dist, all = [], free = (x, z, r) => !city.colliders.resolve({ x, z }, r, true) && !city.colliders.isCrouch(x, z);
+  const add = (x, z, ax, dist) => { // ax = 道の向き（南北 = 0、東西 = 1）
+    if (dist < d0 || dist > d1 || Math.hypot(x - G.start.x, z - G.start.z) < 15) return;
+    for (const o of [0, .7, -.7, 1.3, -1.3]) { const X = x + (ax ? 0 : o), Z = z + (ax ? o : 0); if (!free(X, Z, .45)) continue; const n = all.length; for (const s of [0, 1]) { const yaw = (ax ? Math.PI / 2 : 0) + s * Math.PI, fx = -Math.sin(yaw), fz = -Math.cos(yaw); if ([-2.4, -1.6, -.8, .8, 1.6, 2.4, 3.2].every(k => free(X + fx * k, Z + fz * k, .25))) all.push({ x: X, z: Z, yaw }); } if (all.length > n) return; }
+  };
+  const along = (a, b, f) => { for (let v = a + 5; v < b - 5; v += 1.5) f(v); };
+  ROADS_X.forEach((r, i) => { for (let j = 0; j < 5; j++) along(ROADS_Z[j].c, ROADS_Z[j + 1].c, z => add(r.c, z, 0, i === 3 ? Math.abs(z - g.z) : hx - r.c + Math.min(...ROADS_Z.map(q => Math.abs(q.c - z) + Math.abs(q.c - g.z))))); });
+  ROADS_Z.forEach(q => { for (let i = 0; i < 3; i++) along(ROADS_X[i].c, ROADS_X[i + 1].c, x => add(x, q.c, 1, hx - x + Math.abs(q.c - g.z))); });
+  return all;
+}
+const pickStart = () => { const a = startSpots(); return a[Math.floor(Math.random() * a.length)] || CFG.start; };
+function newGame() { G.level = pick; people.setLevel(lv()); G.start = pickStart(); resetCat(); }
+function resetCat() { const s = G.start; Object.assign(cat, { x: s.x, z: s.z, yaw: s.yaw, v: 0, w: 0, kx: 0, kz: 0, eye: CFG.cat.eye }); Object.assign(G, { play: 0, hits: 0, hp: lv().hp, inv: 0, hurt: 0, peeks: lv().peeks, held: 0, shake: 0, safe: { x: s.x, z: s.z, yaw: s.yaw } }); placeKitty(cat.x, cat.z, cat.yaw); people?.reset(cat.x, cat.z, -Math.sin(cat.yaw), -Math.cos(cat.yaw)); hud(); }
 const placeKitty = (x, z, yaw) => { kitty.group.position.set(x, 0, z); kitty.group.rotation.y = yaw + Math.PI; };
 
 // 陰影範圍跟住鏡頭：地面時細而清晰，俯瞰時覆蓋成個街區
@@ -85,7 +103,7 @@ const baseFov = () => W < H ? CFG.view.fovPortrait : CFG.view.fovLandscape;
 const caption = (s) => { const c = $('caption'); c.classList.toggle('on', !!s); if (s) c.textContent = s; };
 const toast = (s, t = 1.6) => { $('toast').textContent = s; $('toast').classList.add('on'); G.toastT = t; };
 const lids = (v) => $('lids').style.setProperty('--c', v);
-function hud() { $('hearts').innerHTML = Array.from({ length: CFG.hp }, (_, i) => i < G.hp ? PAW : PAW.replace('<svg', '<svg class="lost"')).join(''); $('hearts').setAttribute('aria-label', `體力 ${G.hp}`); $('peek').querySelector('span').textContent = G.peeks; $('peek').disabled = !G.peeks; $('peek').setAttribute('aria-label', `望地圖，仲有 ${G.peeks} 次`); }
+function hud() { $('hearts').innerHTML = Array.from({ length: lv().hp }, (_, i) => i < G.hp ? PAW : PAW.replace('<svg', '<svg class="lost"')).join(''); $('hearts').setAttribute('aria-label', `體力 ${G.hp}`); $('peek').querySelector('span').textContent = G.peeks; $('peek').disabled = !G.peeks; $('peek').setAttribute('aria-label', `望地圖，仲有 ${G.peeks} 次`); }
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 // ───────── 每格更新 ─────────
@@ -131,13 +149,13 @@ function stepPlay(dt) {
 function stepPeek(dt) { const T = CFG.peekTime; people.update(dt * .25, { x: cat.x, z: cat.z, r: -9 }, 0, 1, () => { }); $('peekbar').firstElementChild.style.transform = `scaleX(${clamp(1 - G.t / T, 0, 1)})`; pins(); lids(Math.max(1 - G.t / .3, smooth(T - .3, T, G.t), 0)); if (G.t >= T) { setState('play'); G.open = .4; } }
 function stepFaint() { // 體力用晒：縮埋一陣，喺附近安全位置再起步
   const t = G.t; cam.position.y = lerp(cat.eye, .09, smooth(0, .5, t)); cam.rotation.z = smooth(0, .5, t) * .5; lids(t < 2.1 ? smooth(.4, 1.1, t) : 1); if (t > .9 && !G.slept) { G.slept = true; toast('縮埋一角，抖返啖氣…', 2); }
-  if (t > 2.6) { G.slept = false; G.hp = CFG.hp; G.play += 8; G.inv = 2.5; G.hurt = 0; Object.assign(cat, G.safe, { v: 0, w: 0, kx: 0, kz: 0 }); people.reset(cat.x, cat.z, -Math.sin(cat.yaw), -Math.cos(cat.yaw)); hud(); setState('play'); G.open = .7; }
+  if (t > 2.6) { G.slept = false; G.hp = lv().hp; G.play += 8; G.inv = 2.5; G.hurt = 0; Object.assign(cat, G.safe, { v: 0, w: 0, kx: 0, kz: 0 }); people.reset(cat.x, cat.z, -Math.sin(cat.yaw), -Math.cos(cat.yaw)); hud(); setState('play'); G.open = .7; }
 }
 function stepEnd(dt) { // 由貓眼拉返出嚟，影住隻貓坐喺門口
   const g = city.info.goal, t = smooth(0, 3.4, G.t), ex = g.gate.x - g.door.x, ez = g.gate.z - g.door.z, l = Math.hypot(ex, ez), ux = ex / l, uz = ez / l; if (!G.seat) { G.seat = { x: cat.x, z: cat.z, p: cam.position.clone(), q: cam.quaternion.clone(), f: cam.fov }; }
   const sx = g.door.x + ux * .95, sz = g.door.z + uz * .95, a = lerp(.34, .12, t) + Math.sin(G.time * .2) * .06, d = lerp(1.25, 2.5, t), dx = ux * Math.cos(a) - uz * Math.sin(a), dz = uz * Math.cos(a) + ux * Math.sin(a); placeKitty(sx, sz, Math.atan2(-ux, -uz)); kitty.group.visible = G.t > .5; kitty.update(G.time, dt); lids(Math.max(0, 1 - Math.abs(G.t - .5) / .4));
-  if (G.t > .5) { cam.fov = W < H ? 46 : 34; cam.position.set(sx + dx * d, lerp(.5, .8, t), sz + dz * d); cam.lookAt(sx, lerp(.36, W < H ? .52 : .5, t), sz); cam.updateProjectionMatrix(); } shadowAt(sx, sz, CFG.view.shadowRange); people.update(dt, { x: sx, z: sz, r: .1 }, -dx, -dz, () => { });
-  if (G.t > 1.9 && $('end').hidden) { $('end').hidden = false; snd.meow(); let best = G.play; try { best = Math.min(G.play, +localStorage.getItem('neko-best') || 1e9); localStorage.setItem('neko-best', best); } catch { } $('e-time').textContent = fmt(G.play); $('e-hits').textContent = `${G.hits} 次`; $('e-best').textContent = fmt(best); }
+  if (G.t > .5) { cam.fov = W < H ? 46 : 34; cam.position.set(sx + dx * d, lerp(.5, .8, t), sz + dz * d); cam.lookAt(sx, lerp(.36, W < H ? .38 : .5, t), sz); cam.updateProjectionMatrix(); } shadowAt(sx, sz, CFG.view.shadowRange); people.update(dt, { x: sx, z: sz, r: .1 }, -dx, -dz, () => { });
+  if (G.t > 1.9 && $('end').hidden) { $('end').hidden = false; snd.meow(); let best = G.play; const key = 'neko-best-' + G.level; try { best = Math.min(G.play, +localStorage.getItem(key) || 1e9); localStorage.setItem(key, best); } catch { } $('e-time').textContent = fmt(G.play); $('e-hits').textContent = `${G.hits} 次`; $('e-best').textContent = fmt(best); $('e-level').textContent = `最快（${lv().name}）`; }
 }
 
 function step(dt) {
@@ -159,12 +177,14 @@ function loop(now) {
   if (G.state === 'play') { acc += raw; if (++cnt >= 45) { const ms = acc / cnt * 1000; acc = cnt = 0; if (ms > 24 && pr > 1) { pr = Math.max(1, pr - .2); resize(); } else if (ms > 30 && sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.setScalar(1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } } }
 }
 
-$('start').onclick = () => { snd.unlock(); snd.ui(); setState('intro'); };
+$('start').onclick = () => { snd.unlock(); snd.ui(); newGame(); setState('intro'); };
+for (const b of document.querySelectorAll('.levels button')) b.onclick = () => { snd.ui(); pickLevel(b.dataset.l); };
+pickLevel(pick);
 $('skip').onclick = () => { $('white').style.opacity = 0; G.open = .6; setState('map'); };
 $('go').onclick = () => { snd.ui(); setState('descend'); };
 $('peek').onclick = () => { if (G.state !== 'play' || !G.peeks) return; G.peeks--; snd.ui(); hud(); setState('peek'); };
 $('mute').onclick = () => { snd.mute(!snd.muted); $('mute').classList.toggle('m', snd.muted); };
-$('again').onclick = () => { snd.ui(); G.seat = null; G.near = false; kitty.group.position.y = 0; resetCat(); setState('map'); G.open = .6; };
+$('again').onclick = () => { snd.ui(); G.seat = null; G.near = false; kitty.group.position.y = 0; newGame(); setState('map'); G.open = .6; };
 document.addEventListener('visibilitychange', () => { snd.pause(document.hidden); ui.clear(); });
 setState('title');
 boot().catch(e => { console.error(e); $('start').textContent = '部機開唔到 3D 畫面'; });
