@@ -32,6 +32,15 @@ export class Fish {
     }
     return out;
   }
+  route(start, goal) { // 出発点から屋企までの最短の道すじ（屋企からの探索は最初の 1 回だけ）
+    const { x0, x1, z0, z1 } = BOUNDS, nx = Math.ceil((x1 - x0) / CELL), nz = Math.ceil((z1 - z0) / CELL), id = (p) => Math.round((p.x - x0) / CELL) + Math.round((p.z - z0) / CELL) * nx, out = [];
+    if (!this.next) {
+      const next = this.next = new Int32Array(nx * nz).fill(-1), q = [id(goal)]; next[q[0]] = q[0];
+      for (let k = 0; k < q.length; k++) { const c = q[k], i = c % nx, j = (c - i) / nx; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = i + a, v = j + b, n = u + v * nx; if (u < 0 || v < 0 || u >= nx || v >= nz || next[n] >= 0 || !this.free(x0 + u * CELL, z0 + v * CELL, CFG.cat.radius + .01)) continue; next[n] = c; q.push(n); } }
+    }
+    for (let c = id(start); this.next[c] >= 0; c = this.next[c]) { const i = c % nx; out.push([x0 + i * CELL, z0 + (c - i) / nx * CELL]); if (this.next[c] === c) break; }
+    return out;
+  }
   place(n, start, goal) { // 半分は奥まった場所、残りは車の下と道ばた
     this.list = []; const far = (x, z, gap) => Math.hypot(x - start.x, z - start.z) > 9 && Math.hypot(x - goal.x, z - goal.z) > 7 && this.list.every(f => Math.hypot(f.x - x, f.z - z) > gap);
     for (let i = 0; i < n; i++) { const a = this.spots[['deep', 'road', 'deep', 'car'][i % 4]]; for (let t = 0; t < 90; t++) { const [x, z] = a[Math.floor(Math.random() * a.length)]; if (far(x, z, t < 60 ? 15 : 6)) { this.list.push({ x, z, p: Math.random() * 6, eaten: false }); break; } } }

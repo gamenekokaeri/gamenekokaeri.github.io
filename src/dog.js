@@ -44,9 +44,10 @@ export class Dogs {
       const d = { root, rig, body: M('body', [0, 0, 0]), head: M('head', HEAD), tail: M('tail', TAIL), legs: [[-1, 'front', FRONT], [1, 'front', FRONT], [-1, 'hind', HIND], [1, 'hind', HIND]].map(([s, k, p]) => M(k, [s * p[0], p[1], p[2]])), bang: new THREE.Sprite(bang), zzz: new THREE.Sprite(zzz) }; d.bang.scale.setScalar(.26); d.bang.position.y = .78; d.zzz.scale.setScalar(.13); root.add(d.bang, d.zzz); root.visible = false; this.group.add(root); return d;
     });
   }
-  place(n, start, goal, spots) { // 出発点と屋企から離れた道の上に置く
+  place(n, start, goal, spots, route) { // 出発点と屋企から離れた道の上に置く。1 匹目は帰り道の近く
+    const way = route.filter((_, i) => i % 4 === 0);
     this.list = []; this.trail = []; for (const d of this.pool) d.root.visible = false;
-    for (let i = 0; i < n; i++) for (let t = 0; t < 200; t++) { const [x, z] = spots[Math.floor(Math.random() * spots.length)]; if (Math.hypot(x - start.x, z - start.z) < 20 || Math.hypot(x - goal.x, z - goal.z) < 10 || this.list.some(d => Math.hypot(d.x - x, d.z - z) < 18)) continue; const d = this.pool[i]; Object.assign(d, { x, z, hx: x, hz: z, yaw: Math.random() * 6.28, v: 0, ph: 0, rest: 0, voice: Math.random() * 3, path: [], to: null, sleepy: Math.random() < .5, lie: 0, nod: 0 }); this.set(d, d.sleepy ? 'sleep' : 'walk'); d.lie = d.sleepy ? 1 : 0; d.root.visible = true; this.list.push(d); break; }
+    for (let i = 0; i < n; i++) for (let t = 0; t < 2000; t++) { const [x, z] = spots[Math.floor(Math.random() * spots.length)]; if (Math.hypot(x - start.x, z - start.z) < 20 || Math.hypot(x - goal.x, z - goal.z) < 10 || this.list.some(d => Math.hypot(d.x - x, d.z - z) < 18) || (i === 0 && t < 1800 && !way.some(p => Math.hypot(p[0] - x, p[1] - z) < 2))) continue; const d = this.pool[i]; Object.assign(d, { x, z, hx: x, hz: z, yaw: Math.random() * 6.28, v: 0, ph: 0, rest: 0, voice: Math.random() * 3, path: [], to: null, sleepy: Math.random() < .5, lie: 0, nod: 0 }); this.set(d, d.sleepy ? 'sleep' : 'walk'); d.lie = d.sleepy ? 1 : 0; d.root.visible = true; this.list.push(d); break; }
     this.pose(0, 0);
   }
   set(d, s) { d.state = s; d.t = 0; d.stuck = 0; if (s === 'chase') { d.k = this.trail.length; if (!d.path.length) d.path = [[d.x, d.z]]; } }
