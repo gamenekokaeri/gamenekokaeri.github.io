@@ -5,11 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>貓貓返屋企</title>
 <script>
+// 言語を決める：前に選んだもの → ブラウザの言語（中国語・日本語以外は英語）。訳し終わるまで文字を隠す（wait）
+var LANG; try { LANG = localStorage.getItem('neko-lang'); } catch (e) { }
+if (!/^(zh|en|ja)$/.test(LANG)) LANG = /^(zh|yue)/i.test(navigator.language) ? 'zh' : /^ja/i.test(navigator.language) ? 'ja' : 'en';
+document.documentElement.lang = { zh: 'zh-Hant-HK', en: 'en', ja: 'ja' }[LANG]; if (LANG !== 'zh') document.documentElement.className = 'wait';
 // ゲーム本体（モジュール）を読み込めなかったとき、開始ボタンを「再読み込み」に変える
 addEventListener('error', function (e) {
   var b = document.getElementById('start'), isScript = e.target && e.target.tagName === 'SCRIPT';
   if (!b || b.onclick || !(isScript || e instanceof ErrorEvent)) return;
-  b.disabled = false; b.textContent = '載入唔到，撳呢度再試'; b.onclick = function () { location.reload(); };
+  b.disabled = false; document.documentElement.className = ''; b.textContent = { zh: '載入唔到，撳呢度再試', en: 'Couldn’t load. Tap to retry', ja: '読み込めません。押して再試行' }[LANG]; b.onclick = function () { location.reload(); };
 }, true);
 </script>
 <meta name="claude:search" content="A first-person 3D browser game for phones: you turn into a cat at dusk, memorise a bird's-eye map of a Japanese neighbourhood, then walk home at 30 cm eye height with four on-screen direction buttons, dodging pedestrians and street clutter. Written in Cantonese, warm sunset look.">
@@ -28,44 +32,45 @@ addEventListener('error', function (e) {
 <div id="lids" aria-hidden="true"><i></i><i></i></div>
 
 <section id="title" class="screen">
-  <header><h1><span>貓貓</span><span>返屋企</span></h1><p>放工行過神社，忽然變咗隻貓。</p></header>
-  <button class="who" id="prev" aria-label="換另一個人"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><button class="who" id="next" aria-label="換另一個人"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
-  <div><div class="levels" role="radiogroup" aria-label="難度"><button role="radio" data-l="easy">簡單</button><button role="radio" data-l="normal">普通</button><button role="radio" data-l="hard">困難</button></div><button id="start" class="btn" disabled>準備緊條街…</button><p id="dots" role="status" aria-label="男仔"><i></i><i></i></p></div>
-  <small id="credit">© 2026 gamenekokaeri　<a href="./licenses.txt" target="_blank" rel="noopener">版權資料</a></small>
+  <label id="langbox" class="ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.5 3.5 3.5 14.5 0 18M12 3c-3.5 3.5-3.5 14.5 0 18"/></svg><select id="lang" aria-label="Language / 語言 / 言語"><option value="zh" lang="zh-Hant-HK">廣東話</option><option value="en" lang="en">English</option><option value="ja" lang="ja">日本語</option></select></label>
+  <header><h1><span data-t="title1">貓貓</span><span data-t="title2">返屋企</span></h1><p data-t="lead">放工行過神社，忽然變咗隻貓。</p></header>
+  <button class="who" id="prev" data-tl="swap" aria-label="換另一個人"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><button class="who" id="next" data-tl="swap" aria-label="換另一個人"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+  <div><div class="levels" role="radiogroup" data-tl="level" aria-label="難度"><button role="radio" data-l="easy" data-t="easy">簡單</button><button role="radio" data-l="normal" data-t="normal">普通</button><button role="radio" data-l="hard" data-t="hard">困難</button></div><button id="start" class="btn" data-t="preparing" disabled>準備緊條街…</button><p id="dots" role="status" data-tl="m" aria-label="男仔"><i></i><i></i></p></div>
+  <small id="credit">© 2026 gamenekokaeri　<a href="./licenses.txt" target="_blank" rel="noopener" data-t="rights">版權資料</a></small>
 </section>
 
 <p id="caption" aria-live="polite"></p>
-<button id="skip" class="ghost" hidden>略過</button>
+<button id="skip" class="ghost" data-t="skip" hidden>略過</button>
 
 <section id="mapui" class="screen" hidden>
-  <div class="pin" id="pin-me"><b>你喺呢度</b><i></i></div>
-  <div class="pin home" id="pin-home"><b>屋企</b><i></i></div>
+  <div class="pin" id="pin-me"><b data-t="here">你喺呢度</b><i></i></div>
+  <div class="pin home" id="pin-home"><b data-t="house">屋企</b><i></i></div>
   <div id="tags"></div>
-  <div class="card" id="mapcard"><p><b>記住點行返屋企。</b>落到地面就冇地圖㗎喇。屋企有<em>紅色屋頂</em>、<em>鯉魚旗</em>同<em>金色貓掌</em>。<span id="rule"></span></p><button id="go" class="btn">記住咗，出發</button></div>
+  <div class="card" id="mapcard"><p><span data-th="map"></span><span id="rule"></span></p><button id="go" class="btn" data-t="go">記住咗，出發</button></div>
   <p id="peekbar"><span></span></p>
 </section>
 
 <section id="hud" hidden>
-  <div id="hearts" role="img" aria-label="體力"></div>
-  <div id="tools"><button id="peek" class="ghost"><svg viewBox="0 0 24 24"><path d="M9 4 3 6.5v13L9 17l6 3 6-2.5v-13L15 7 9 4Zm0 0v13m6-10v13"/></svg><span></span></button><button id="mute" class="ghost" aria-label="聲音"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6m2.5-8.5a7.5 7.5 0 0 1 0 11"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/></svg></button></div>
+  <div id="hearts" role="img" data-tl="hp" aria-label="體力"></div>
+  <div id="tools"><button id="peek" class="ghost"><svg viewBox="0 0 24 24"><path d="M9 4 3 6.5v13L9 17l6 3 6-2.5v-13L15 7 9 4Zm0 0v13m6-10v13"/></svg><span></span></button><button id="mute" class="ghost" data-tl="sound" aria-label="聲音"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6m2.5-8.5a7.5 7.5 0 0 1 0 11"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/></svg></button></div>
   <p id="clock" role="timer"></p>
   <p id="fish" role="img"><svg viewBox="0 0 32 20" aria-hidden="true"><path d="M1 3c3 1 5 3 6.5 5C10 4 14 2 19 2c6 0 10 4 12 8-2 4-6 8-12 8-5 0-9-2-11.5-6C6 14 4 16 1 17c1.5-5 1.5-9 0-14Z"/><circle cx="24" cy="8" r="1.7"/></svg><span></span></p>
   <p id="toast"></p>
-  <div id="pad" aria-label="方向掣">
-    <button data-k="up" aria-label="前進"><svg viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg></button>
-    <button data-k="left" aria-label="左轉"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
-    <button data-k="right" aria-label="右轉"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
-    <button data-k="down" aria-label="後退"><svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg></button>
+  <div id="pad" data-tl="pad" aria-label="方向掣">
+    <button data-k="up" data-tl="up" aria-label="前進"><svg viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg></button>
+    <button data-k="left" data-tl="left" aria-label="左轉"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+    <button data-k="right" data-tl="right" aria-label="右轉"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+    <button data-k="down" data-tl="down" aria-label="後退"><svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg></button>
   </div>
-  <p id="faint" role="timer" hidden><b></b><span>暈咗…</span></p>
+  <p id="faint" role="timer" hidden><b></b><span data-t="faint">暈咗…</span></p>
   <div id="dogmark" aria-hidden="true" hidden><i></i><svg viewBox="0 0 48 48"><path fill="#d48a43" d="M9 5 20 12h8L39 5l2 18c0 12-8 19-17 19S7 35 7 23Z"/><path fill="#fff0d8" d="M11 27c4-5 8-3 13-6 5 3 9 1 13 6-1 9-7 14-13 14s-12-5-13-14Z"/><circle cx="17" cy="22" r="2.6" fill="#1d1512"/><circle cx="31" cy="22" r="2.6" fill="#1d1512"/><ellipse cx="24" cy="29" rx="3.4" ry="2.5" fill="#1d1512"/><path d="M18 34q3 2.500 6-1 3 3.500 6 1" fill="none" stroke="#5a2d16" stroke-width="1.800" stroke-linecap="round"/></svg></div>
-  <button id="jump" aria-label="跳上圍牆，落返地面">跳</button>
-  <button id="meow" aria-label="喵，叫停路人">喵</button>
+  <button id="jump" data-t="jump" data-tl="jumpL" aria-label="跳上圍牆，落返地面">跳</button>
+  <button id="meow" data-t="meow" data-tl="meowL" aria-label="喵，叫停路人">喵</button>
 </section>
 
 <section id="end" class="screen" hidden>
-  <header><h2 id="e-title">返到屋企喇</h2><p id="e-note"></p></header>
-  <div class="card"><dl><div><dt>時間</dt><dd id="e-time"></dd></div><div><dt>受傷</dt><dd id="e-hits"></dd></div><div><dt>魚乾</dt><dd id="e-fish"></dd></div><div><dt>最快</dt><dd id="e-best"></dd></div></dl><div class="levels" role="radiogroup" aria-label="難度"><button role="radio" data-l="easy">簡單</button><button role="radio" data-l="normal">普通</button><button role="radio" data-l="hard">困難</button></div><button id="again" class="btn">再行一次</button><button id="home" class="ghost">返主頁</button></div>
+  <header><h2 id="e-title" data-t="win">返到屋企喇</h2><p id="e-note"></p></header>
+  <div class="card"><dl><div><dt data-t="time">時間</dt><dd id="e-time"></dd></div><div><dt data-t="hits">受傷</dt><dd id="e-hits"></dd></div><div><dt data-t="fish">魚乾</dt><dd id="e-fish"></dd></div><div><dt data-t="best">最快</dt><dd id="e-best"></dd></div></dl><div class="levels" role="radiogroup" data-tl="level" aria-label="難度"><button role="radio" data-l="easy" data-t="easy">簡單</button><button role="radio" data-l="normal" data-t="normal">普通</button><button role="radio" data-l="hard" data-t="hard">困難</button></div><button id="again" class="btn" data-t="again">再行一次</button><button id="home" class="ghost" data-t="home">返主頁</button></div>
 </section>
 <script type="module" src="/src/main.js"></script>
 </body>

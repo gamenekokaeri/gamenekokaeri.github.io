@@ -1,0 +1,56 @@
+// ───────── 画面の文字（広東語 zh・英語 en・日本語 ja）─────────
+// 文字を増やすときは 3 つの言語すべてに同じ名前で書く。{n} などは表示するときに数字へ置き換わる。
+// HTML 側は data-t（文字）、data-th（タグ入りの文字）、data-tl（読み上げ用の aria-label）に名前を書けば自動で入る。
+const T = {
+  zh: {
+    page: '貓貓返屋企', title1: '貓貓', title2: '返屋企', lead: '放工行過神社，忽然變咗隻貓。',
+    level: '難度', easy: '簡單', normal: '普通', hard: '困難', swap: '換另一個人', m: '男仔', f: '女仔', start: '變做貓', preparing: '準備緊條街…', no3d: '部機開唔到 3D 畫面', rights: '版權資料', skip: '略過',
+    cue1: '黃昏，你行過神社…', cue2: '月光忽然聚埋嚟', cue3: '咦？我隻手…', cue4: '變咗貓爪？！',
+    here: '你喺呢度', house: '屋企', shrine: '神社', sento: '錢湯', park: '公園', shops: '商店街',
+    map: '<b>記住點行返屋企。</b>落到地面就冇地圖㗎喇。屋企有<em>紅色屋頂</em>、<em>鯉魚旗</em>同<em>金色貓掌</em>。', rule: '<em>食夠 {n} 條魚乾</em>先變得返人。', ruleFree: '跟住貓掌行就搵到屋企。', ruleLimit: '限時 {n} 分鐘。', ruleHard: '限時 {n} 分鐘！', go: '記住咗，出發',
+    hp: '體力', hpN: '體力 {n}', peekN: '望地圖，仲有 {n} 次', fishN: '魚乾 {n} 條，要食 {m} 條', sound: '聲音', pad: '方向掣', up: '前進', left: '左轉', right: '右轉', down: '後退', jump: '跳', jumpL: '跳上圍牆，落返地面', meow: '喵', meowL: '喵，叫停路人',
+    hint: '上下前後行，左右轉身', faint: '暈咗…', dog: '汪！俾狗捉到喇！', bike: '叮叮！單車呀！', hit0: '哎呀，邊個？', hit1: '踩親嘢添？', hit2: '啊，有貓！',
+    cute: '「好可愛呀！」', pet: '摸摸頭～', petHp: '好舒服～體力 +1', petEnd: '好舒服～', carry: '俾人抱走喇！連撳「跳」掙脫！', free: '掙脫咗！', dropped: '放低咗你。呢度係邊？',
+    eat: '好食！', eatHp: '好食！體力 +1', more: '　仲差 {n} 條', full: '夠法力喇，返屋企！', short: '仲差 {n} 條魚乾先變得返人！', near: '聞到屋企飯香喇！', nearShort: '聞到屋企飯香，仲差 {n} 條魚乾',
+    win: '返到屋企喇', winNote: '變返人喇！', lose: '天黑喇', loseNote: '變唔返人…', again: '再行一次', retry: '再試一次', home: '返主頁', homing: '返緊去…', time: '時間', hits: '受傷', fish: '魚乾', best: '最快', hitsN: '{n} 次', ateN: '{n} 條',
+  },
+  en: {
+    page: 'A Cat’s Way Home', title1: 'A Cat’s ', title2: 'Way Home', lead: 'Passed a shrine. Became a cat.',
+    level: 'Difficulty', easy: 'Easy', normal: 'Normal', hard: 'Hard', swap: 'Choose the other person', m: 'Man', f: 'Woman', start: 'Become a cat', preparing: 'Building the town…', no3d: 'This device can’t show 3D', rights: 'Licenses', skip: 'Skip',
+    cue1: 'Dusk. You pass a shrine…', cue2: 'Moonlight gathers around you', cue3: 'Huh? My hand…', cue4: 'It’s a paw?!',
+    here: 'You are here', house: 'Home', shrine: 'Shrine', sento: 'Bathhouse', park: 'Park', shops: 'Shops',
+    map: '<b>Remember the way home.</b> There’s no map once you land. Look for the <em>red roof</em>, <em>carp streamers</em> and <em>golden paw</em>. ', rule: '<em>Eat {n} dried fish</em> to turn human again. ', ruleFree: 'Just follow the paw.', ruleLimit: 'You have {n} minutes.', ruleHard: 'Only {n} minutes!', go: 'Got it, let’s go',
+    hp: 'Health', hpN: 'Health {n}', peekN: 'Look at the map, {n} left', fishN: '{n} of {m} dried fish eaten', sound: 'Sound', pad: 'Direction buttons', up: 'Forward', left: 'Turn left', right: 'Turn right', down: 'Back', jump: 'Jump', jumpL: 'Jump onto a wall or back down', meow: 'Meow', meowL: 'Meow to stop people',
+    hint: 'Up and down to walk, left and right to turn', faint: 'Knocked out…', dog: 'Woof! The dog got you!', bike: 'Ring ring! A bicycle!', hit0: 'Oops, who’s there?', hit1: 'Did I step on something?', hit2: 'Oh, a cat!',
+    cute: '“So cute!”', pet: 'Pat, pat…', petHp: 'That felt nice! Health +1', petEnd: 'That felt nice!', carry: 'Picked up! Tap Jump to wriggle free!', free: 'You got away!', dropped: 'Put down. Where is this?',
+    eat: 'Yum!', eatHp: 'Yum! Health +1', more: ' · {n} to go', full: 'Magic restored. Head home!', short: 'Eat {n} more dried fish to turn human!', near: 'You smell dinner. Home is close!', nearShort: 'Home is close, but you need {n} more fish',
+    win: 'Home at last', winNote: 'You’re human again!', lose: 'Night fell', loseNote: 'You’re still a cat…', again: 'Play again', retry: 'Try again', home: 'Menu', homing: 'Going back…', time: 'Time', hits: 'Hits', fish: 'Fish', best: 'Best', hitsN: '{n}', ateN: '{n}',
+  },
+  ja: {
+    page: 'ねこかえり', title1: 'ねこ', title2: 'かえり', lead: '仕事帰りに神社を通ったら、ねこになった。',
+    level: '難易度', easy: 'かんたん', normal: 'ふつう', hard: 'むずかしい', swap: 'もう一人に替える', m: '男性', f: '女性', start: 'ねこになる', preparing: '街を準備中…', no3d: 'この端末では 3D を表示できません', rights: 'ライセンス', skip: 'スキップ',
+    cue1: '夕暮れ、神社の前を通ると…', cue2: '月の光が集まってきた', cue3: 'あれ？ 手が…', cue4: '肉球になってる？！',
+    here: 'いまここ', house: 'おうち', shrine: '神社', sento: '銭湯', park: '公園', shops: '商店街',
+    map: '<b>帰り道を覚えよう。</b>地面に降りたら地図はありません。おうちの目印は<em>赤い屋根</em>と<em>こいのぼり</em>と<em>金色の肉球</em>。', rule: '<em>煮干しを {n} 匹</em>食べると人に戻れます。', ruleFree: '肉球を目指せば着きます。', ruleLimit: '制限時間は {n} 分。', ruleHard: '制限時間は {n} 分！', go: '覚えた、出発',
+    hp: '体力', hpN: '体力 {n}', peekN: '地図を見る、あと {n} 回', fishN: '煮干し {n} 匹、必要な数は {m} 匹', sound: '音', pad: '方向ボタン', up: '前へ', left: '左を向く', right: '右を向く', down: '後ろへ', jump: '跳ぶ', jumpL: '塀に跳び乗る、地面に降りる', meow: 'ニャー', meowL: 'ニャーと鳴いて人を止める',
+    hint: '上下で前後に歩き、左右で向きを変える', faint: '気絶中…', dog: 'ワン！ 犬につかまった！', bike: 'チリンチリン！ 自転車だ！', hit0: 'わっ、だれ？', hit1: '何か踏んだ？', hit2: 'あっ、ねこだ！',
+    cute: '「かわいい！」', pet: 'なでなで…', petHp: '気持ちいい～ 体力 +1', petEnd: '気持ちいい～', carry: '抱っこされた！「跳ぶ」連打で脱出！', free: '抜け出した！', dropped: '降ろされた。ここはどこ？',
+    eat: 'おいしい！', eatHp: 'おいしい！ 体力 +1', more: '　あと {n} 匹', full: '力が戻った。おうちへ帰ろう！', short: '人に戻るには、煮干しがあと {n} 匹！', near: 'ごはんのにおい。おうちはすぐそこ！', nearShort: 'おうちは近い。煮干しはあと {n} 匹',
+    win: 'おうちに着いた', winNote: '人に戻れた！', lose: '日が暮れた', loseNote: '人に戻れなかった…', again: 'もう一度', retry: '再挑戦', home: 'タイトルへ', homing: '戻っています…', time: '時間', hits: 'けが', fish: '煮干し', best: '最速', hitsN: '{n} 回', ateN: '{n} 匹',
+  },
+};
+const TAG = { zh: 'zh-Hant-HK', en: 'en', ja: 'ja' }, FONT = 'https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;900&display=swap';
+
+export let lang = document.documentElement.lang.slice(0, 2); // 最初の言語は index.html の先頭で決めている（保存した選択 → ブラウザの言語）
+export const tr = (k, v = {}) => T[lang][k].replace(/\{(\w+)\}/g, (_, n) => v[n]);
+export const label = (el, k) => { el.dataset.t = k; el.textContent = tr(k); }; // あとで言語を替えても、いまの文字のまま訳し直せるように名前を残す
+
+export function setLang(l) { // 選んだ言語を保存して、画面の文字をすべて入れ替える
+  if (T[l]) { lang = l; try { localStorage.setItem('neko-lang', l); } catch { } }
+  const d = document.documentElement; d.lang = TAG[lang]; document.title = tr('page');
+  if (lang === 'ja' && !document.getElementById('font-ja')) { const f = document.createElement('link'); f.id = 'font-ja'; f.rel = 'stylesheet'; f.href = FONT; document.head.append(f); } // 日本の字形のフォントは日本語のときだけ読み込む
+  for (const e of document.querySelectorAll('[data-t]')) e.textContent = tr(e.dataset.t);
+  for (const e of document.querySelectorAll('[data-th]')) e.innerHTML = tr(e.dataset.th);
+  for (const e of document.querySelectorAll('[data-tl]')) e.setAttribute('aria-label', tr(e.dataset.tl));
+  d.classList.remove('wait');
+}

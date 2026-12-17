@@ -56,5 +56,5 @@ THE SOFTWARE.
 ======================================================================
 Fonts (loaded from Google Fonts)
 ======================================================================
-Chiron GoRound TC, Dela Gothic One
+Chiron GoRound TC, Dela Gothic One, M PLUS Rounded 1c
 SIL Open Font License 1.1  https://openfontlicense.org/

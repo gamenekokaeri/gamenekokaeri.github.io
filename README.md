@@ -18,6 +18,7 @@ npm run build:single   # 輸出單一檔案 dist-single/index.html
 | 檔案 | 內容 |
 |---|---|
 | `src/config.js` | 速度、體力、路人數量、難度等所有數值 |
+| `src/lang.js` | 畫面文字：廣東話、英文、日文 |
 | `src/main.js` | 遊戲流程、鏡頭、貓嘅移動、結局 |
 | `src/intro.js` | 變貓開場動畫 |
 | `src/maps.js` | 三張地圖嘅街道、街區、起點、泊車位置 |
@@ -30,7 +31,13 @@ npm run build:single   # 輸出單一檔案 dist-single/index.html
 | `src/audio.js` | 聲效同音樂（全部即時合成） |
 | `src/controls.js` | 觸控掣同鍵盤 |
 
-模型、貼圖同聲音都係程式生成，冇用外部素材。字型由 Google Fonts 載入：Chiron GoRound TC、Dela Gothic One。
+模型、貼圖同聲音都係程式生成，冇用外部素材。字型由 Google Fonts 載入：Chiron GoRound TC、Dela Gothic One；揀日文先會載入 M PLUS Rounded 1c。
+
+## 語言
+
+主頁右上角可以揀廣東話、English、日本語。第一次開會跟瀏覽器語言，之後記住你揀嗰種。
+
+改文字只要改 `src/lang.js`，三種語言都要有同一個名。街上嘅招牌係日本街景一部分，所以唔跟語言轉。
 
 ## 版權
 
