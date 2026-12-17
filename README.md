@@ -15,6 +15,8 @@ npm run build:single   # 輸出單一檔案 dist-single/index.html
 
 「跳」掣變金色，即係前面有嘢跳得上：紙箱、膠箱、垃圾桶、長凳、車、汽水機、舖頭簷篷、圍牆。平時撳就係向前跳一步，可以跳過盆栽同雪糕筒。跳入打開咗嘅紙箱，狗會搵唔到你，唔夠體力仲可以喺入面瞓返一格。
 
+見到頭上有「…」嘅人（同埋一隻街坊貓），行近撳「傾偈」就可以同佢講嘢。每段對白有兩個答法，會攞到魚乾、體力、指路或者神明保佑，有啲答法要搏一搏。傾偈嗰陣時鐘會停。
+
 ## 檔案
 
 | 檔案 | 內容 |
@@ -26,6 +28,9 @@ npm run build:single   # 輸出單一檔案 dist-single/index.html
 | `src/maps.js` | 三張地圖嘅街道、街區、起點、泊車位置 |
 | `src/city.js` | 跟地圖設定砌街：建築物、沿路雜物 |
 | `src/props.js` | 每件雜物同車嘅模型 |
+| `src/lines.js` | 對白：主角心聲、路人、傾偈，四種語言 |
+| `src/talk.js` | 邊個企喺邊度等你傾偈、說話泡泡、心聲幾時出 |
+| `src/share.js` | 分享掣：複製結果同連結 |
 | `src/people.js` | 路人同單車嘅外形、步姿、行路邏輯、碰撞 |
 | `src/cat.js` | 貓同貓掌模型、五款毛色 |
 | `src/human.js` | 六個主角嘅模型 |
@@ -36,6 +41,7 @@ npm run build:single   # 輸出單一檔案 dist-single/index.html
 | `src/music.js` | 行街同結局嘅樂曲、樂曲播放 |
 | `src/audio.js` | 混音、左右聲道、每個場面播咩聲 |
 | `src/controls.js` | 觸控掣同鍵盤 |
+| `tools/og.html` | 整連結預覽圖（`public/og.jpg`）同 iPhone 圖示 |
 
 模型、貼圖同音樂都係程式生成；貓叫同狗吠係 Freesound 嘅 CC0 錄音，來源睇 [public/licenses.txt](public/licenses.txt)。字型由 Google Fonts 載入：Chiron GoRound TC、Dela Gothic One；揀日文先會載入 M PLUS Rounded 1c。
 

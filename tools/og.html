@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<meta charset="utf-8"><title>連結預覽圖</title>
+<!-- 整 public/og.jpg（1200×630）同 public/apple-touch-icon.png（180×180）。
+     npm run dev，開 /tools/og.html，等張圖出咗，撳下面兩條連結儲存。改咗公仔或者名先要重做。 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@500;700;900&family=M+PLUS+Rounded+1c:wght@800&display=block">
+<style>body{margin:0;background:#222;color:#fff;font:16px sans-serif}canvas{display:block;width:1200px;height:630px}a{color:#ffc761;margin:12px;display:inline-block}</style>
+<canvas id="o" width="1200" height="630"></canvas><a id="a" download="og.jpg">og.jpg</a><a id="b" download="apple-touch-icon.png">apple-touch-icon.png</a>
+<script type="module">
+import * as THREE from 'three';
+import { makeIntro } from '../src/intro.js';
+const W = 1200, H = 630, R = new THREE.WebGLRenderer({ antialias: true }); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.12; R.setPixelRatio(2); R.setSize(W, H, false);
+const it = makeIntro(R, 'm'); it.resize(W, H, 2); for (let i = 0; i < 90; i++) it.update(-1, 40 + i / 30, 1 / 30);
+it.scene.traverse(o => { if (o.isMesh && o.rotation.y === Math.PI && o.parent === it.scene) o.visible = false; }); // 收起個人
+const { cat, cam } = it; cat.group.visible = true; cat.mat.userData.u.uCut.value = 9; cat.group.position.set(.24, 0, 3.1); cat.group.rotation.y = -.1; cat.group.scale.setScalar(1.5); cat.head.rotation.set(-.06, -.12, -.1); for (const o of cat.head.children) o.visible = true;
+const L = new THREE.PointLight('#ffc07a', 1.1, 4, 1.5); L.position.set(-.5, .9, 4.2); it.scene.add(L);
+cam.fov = 34; cam.position.set(-.22, .5, 5.5); cam.lookAt(-.3, .86, 0); cam.setViewOffset(W, H, -170, 26, W, H); R.render(it.scene, cam);
+const o = document.getElementById('o'), x = o.getContext('2d'); x.drawImage(R.domElement, 0, 0, W, H);
+await Promise.all(['900 150px "Chiron GoRound TC"', '700 34px "Chiron GoRound TC"'].map(f => document.fonts.load(f, '貓貓返屋企黃昏行過神社'))); await document.fonts.load('800 34px "M PLUS Rounded 1c"', 'ねこかえり');
+const g = x.createLinearGradient(0, 0, 760, 0); g.addColorStop(0, 'rgba(34,14,44,.62)'); g.addColorStop(1, 'rgba(34,14,44,0)'); x.fillStyle = g; x.fillRect(0, 0, 760, H);
+const T = (s, X, Y, f, c, d) => { x.font = f; x.save(); x.shadowColor = 'rgba(30,8,40,.75)'; x.shadowBlur = 26; x.shadowOffsetY = 6; if (d) { x.fillStyle = '#b5402a'; x.fillText(s, X, Y + d); } x.fillStyle = c; x.fillText(s, X, Y); x.restore(); };
+T('貓貓', 64, 220, '900 158px "Chiron GoRound TC"', '#fff3dc', 8); T('返屋企', 64, 388, '900 158px "Chiron GoRound TC"', '#fff3dc', 8);
+T("A Cat's Way Home", 70, 468, '900 44px "Chiron GoRound TC"', '#ffc761'); T('ねこかえり', 70, 530, '800 40px "M PLUS Rounded 1c"', '#fff3dc');
+document.getElementById('a').href = o.toDataURL('image/jpeg', .88);
+const c = document.createElement('canvas'); c.width = c.height = 180; const y = c.getContext('2d'), q = y.createLinearGradient(0, 0, 0, 180); q.addColorStop(0, '#5b3a78'); q.addColorStop(1, '#f08a5a'); y.fillStyle = q; y.fillRect(0, 0, 180, 180); const im = new Image(); im.src = '/favicon.svg'; await im.decode(); y.drawImage(im, 22, 24, 136, 136); document.getElementById('b').href = c.toDataURL('image/png'); window.ready = true;
+</script>
+</html>

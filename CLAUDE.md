@@ -7,7 +7,7 @@
 - 未有自動測試。改完至少要由起點行到屋企一次，直向 390×844 同橫向各睇一次。
 
 ## 流程
-`main.js` 嘅 `setState()`：title → intro → map → descend → play（⇄ peek／faint）→ end
+`main.js` 嘅 `setState()`：title → intro → map → descend → play（⇄ peek／faint／held／talk）→ end
 
 ## 約定
 - 單位係米。北 = -z，東 = +x。`yaw = 0` 向北，forward = `(-sin yaw, -cos yaw)`。
@@ -18,7 +18,10 @@
 - 聲音素材喺 `synth.js`（純計算，node 都行到），手機喇叭播唔到 250Hz 以下，撞擊聲一定要有中頻。
 - 貓叫同狗吠係真錄音：`audio.js` 嘅 `CLIPS`（檔案、由幾秒到幾秒），載入唔到先用 `synth.js` 嘅 `voice()` 版本。加錄音要喺 `licenses.txt` 寫來源。
 - 加一款貓：`cat.js` 嘅 `COATS` 加一行，`lang.js` 加個名。加一個主角：`human.js` 嘅 `PEOPLE` 加一行，`lang.js` 加個名。
-- 介面文字有四種語言（`lang.js`），加字要四種都加。
+- 介面文字有四種語言（`lang.js`），加字要四種都加。對白喺 `lines.js`，每句一行寫齊四種。
+- 加一個傾到偈嘅人：`talk.js` 嘅 `CAST` 加一行（位置、衫、結果），`GEAR` 加頭飾，`lines.js` 加 `名`、`名_0`、`名_a`、`名_b` 同結果句。效果喺 `main.js` 嘅 `reward()`。
+- 路人同單車用 `people.js` 嘅 `plan()` 預先睇前路再揀邊行。唔好改返做撞到先避，會喺原地震。
+- 改網址要同時改 `share.js` 嘅 `SITE` 同 `index.html` 嘅 `og:`。
 - 矮過貓眼嘅空間（例如車底）要登記入 `colliders.crouch`，鏡頭先會降低。
 - 街區用固定種子生成。喺 `city.js` 中間加減 `rng()` 呼叫，會令後面所有嘢換樣。
 - 路人係 `InstancedMesh`，每種部件一個 draw call。加新部件要同時改 `GEO`、`COUNT`、`pose()`。

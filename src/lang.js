@@ -12,7 +12,9 @@ const T = {
     hint: '上下前後行，左右轉身', hint2: '撳「跳」可以跳上紙箱、車同圍牆', faint: '暈咗…', dog: '汪！俾狗捉到喇！', bike: '叮叮！單車呀！', hit0: '哎呀，邊個？', hit1: '踩親嘢添？', hit2: '啊，有貓！',
     cute: '「好可愛呀！」', pet: '摸摸頭～', petHp: '好舒服～體力 +1', petEnd: '好舒服～', carry: '俾人抱走喇！連撳「跳」掙脫！', free: '掙脫咗！', dropped: '放低咗你。呢度係邊？',
     nest: '匿咗入紙箱，狗搵唔到你！', nestHp: '瞓返夠喇！體力 +1', slide: '瀡滑梯～！', quit: '退出，返主畫面', ask: '返去主畫面？', askNote: '今次玩到嘅進度唔會保留。', askNo: '繼續玩',
+    talk: '傾偈', talkL: '同對方傾偈', next: '繼續', hint3: '有人想同你講嘢，撳「傾偈」', fxGuide: '見到屋企嘅金色貓掌喇！', fxSniff: '聞到魚乾喇，跟住金色標記！', fxLuck: '神明保佑！{n} 秒內冇嘢掂到你', fxFish: '有 {n} 條魚乾！', fxDog: '有狗聽到喇，快走！',
     eat: '好食！', eatHp: '好食！體力 +1', more: '　仲差 {n} 條', full: '夠法力喇，返屋企！', short: '仲差 {n} 條魚乾先變得返人！', near: '聞到屋企飯香喇！', nearShort: '聞到屋企飯香，仲差 {n} 條魚乾',
+    share: '分享', copied: '複製咗！', copiedHint: '可以貼去 Threads、Instagram、LINE 等等。', copyBy: '揀晒下面嘅字，再複製：', shareWin: '我變咗隻{cat}，{t} 返到屋企！', shareLose: '我變咗隻{cat}，天黑都未返到屋企…', shareAsk: '換你試吓，搵唔搵到路返屋企？',
     win: '返到屋企喇', winNote: '變返人喇！', lose: '天黑喇', loseNote: '變唔返人…', again: '再行一次', retry: '再試一次', home: '返主頁', homing: '返緊去…', time: '時間', hits: '受傷', fish: '魚乾', best: '最快', hitsN: '{n} 次', ateN: '{n} 條',
   },
   tw: {
@@ -25,7 +27,9 @@ const T = {
     hint: '上下前後走，左右轉身', hint2: '按「跳」可以跳上紙箱、車子和圍牆', faint: '暈倒了…', dog: '汪！被狗抓到了！', bike: '叮叮！有腳踏車！', hit0: '哎呀，是誰？', hit1: '我踩到什麼了？', hit2: '啊，有貓！',
     cute: '「好可愛喔！」', pet: '摸摸頭～', petHp: '好舒服～體力 +1', petEnd: '好舒服～', carry: '被抱走了！連按「跳」掙脫！', free: '掙脫了！', dropped: '被放下來了。這裡是哪裡？',
     nest: '躲進紙箱，狗找不到你！', nestHp: '休息夠了！體力 +1', slide: '溜滑梯～！', quit: '離開，回到主畫面', ask: '要回到主畫面嗎？', askNote: '這次的遊戲進度不會保留。', askNo: '繼續玩',
+    talk: '聊天', talkL: '和對方聊天', next: '繼續', hint3: '有人想跟你說話，按「聊天」', fxGuide: '看到家的金色貓掌了！', fxSniff: '聞到小魚乾了，跟著金色標記！', fxLuck: '神明保佑！{n} 秒內沒有東西碰得到你', fxFish: '有 {n} 條小魚乾！', fxDog: '有狗聽到了，快走！',
     eat: '好吃！', eatHp: '好吃！體力 +1', more: '　還差 {n} 條', full: '法力恢復了，快回家！', short: '還差 {n} 條小魚乾才能變回人！', near: '聞到家裡的飯菜香了！', nearShort: '聞到家裡的飯菜香，還差 {n} 條小魚乾',
+    share: '分享', copied: '已複製！', copiedHint: '可以貼到 Threads、Instagram、LINE 等地方。', copyBy: '請選取下面的文字再複製：', shareWin: '我變成一隻{cat}，{t} 回到家了！', shareLose: '我變成一隻{cat}，天黑了還沒到家…', shareAsk: '換你試試看，找得到回家的路嗎？',
     win: '到家了', winNote: '變回人了！', lose: '天黑了', loseNote: '變不回人…', again: '再玩一次', retry: '再試一次', home: '回主畫面', homing: '正在返回…', time: '時間', hits: '受傷', fish: '小魚乾', best: '最快', hitsN: '{n} 次', ateN: '{n} 條',
   },
   en: {
@@ -38,7 +42,9 @@ const T = {
     hint: 'Up and down to walk, left and right to turn', hint2: 'Tap Jump to climb boxes, cars and walls', faint: 'Knocked out…', dog: 'Woof! The dog got you!', bike: 'Ring ring! A bicycle!', hit0: 'Oops, who’s there?', hit1: 'Did I step on something?', hit2: 'Oh, a cat!',
     cute: '“So cute!”', pet: 'Pat, pat…', petHp: 'That felt nice! Health +1', petEnd: 'That felt nice!', carry: 'Picked up! Tap Jump to wriggle free!', free: 'You got away!', dropped: 'Put down. Where is this?',
     nest: 'Hiding in a box. Dogs can’t find you!', nestHp: 'A good nap! Health +1', slide: 'Wheee!', quit: 'Quit to the main menu', ask: 'Back to the main menu?', askNote: 'You’ll lose your progress in this game.', askNo: 'Keep playing',
+    talk: 'Talk', talkL: 'Talk to them', next: 'Continue', hint3: 'Someone wants a word. Tap Talk', fxGuide: 'You can see the golden paw over home!', fxSniff: 'You smell dried fish. Follow the gold mark!', fxLuck: 'Blessed! Nothing can touch you for {n} seconds', fxFish: '{n} dried fish!', fxDog: 'A dog heard that. Run!',
     eat: 'Yum!', eatHp: 'Yum! Health +1', more: ' · {n} to go', full: 'Magic restored. Head home!', short: 'Eat {n} more dried fish to turn human!', near: 'You smell dinner. Home is close!', nearShort: 'Home is close, but you need {n} more fish',
+    share: 'Share', copied: 'Copied!', copiedHint: 'Paste it into Threads, Instagram, LINE and so on.', copyBy: 'Select the text below and copy it:', shareWin: 'I turned into a {cat} and made it home in {t}!', shareLose: 'I turned into a {cat} and night fell before I got home…', shareAsk: 'Can you find your way home?',
     win: 'Home at last', winNote: 'You’re human again!', lose: 'Night fell', loseNote: 'You’re still a cat…', again: 'Play again', retry: 'Try again', home: 'Menu', homing: 'Going back…', time: 'Time', hits: 'Hits', fish: 'Fish', best: 'Best', hitsN: '{n}', ateN: '{n}',
   },
   ja: {
@@ -51,7 +57,9 @@ const T = {
     hint: '上下で前後に歩き、左右で向きを変える', hint2: '「跳ぶ」で箱や車や塀に乗れる', faint: '気絶中…', dog: 'ワン！ 犬につかまった！', bike: 'チリンチリン！ 自転車だ！', hit0: 'わっ、だれ？', hit1: '何か踏んだ？', hit2: 'あっ、ねこだ！',
     cute: '「かわいい！」', pet: 'なでなで…', petHp: '気持ちいい～ 体力 +1', petEnd: '気持ちいい～', carry: '抱っこされた！「跳ぶ」連打で脱出！', free: '抜け出した！', dropped: '降ろされた。ここはどこ？',
     nest: '箱にかくれた。犬に見つからない！', nestHp: 'ひと休み！ 体力 +1', slide: 'すべり台～！', quit: 'やめてタイトルへ戻る', ask: 'タイトルに戻る？', askNote: 'ここまでの進み具合は消えます。', askNo: '続ける',
+    talk: '話す', talkL: '相手と話す', next: 'つづける', hint3: 'だれかが話したそう。「話す」を押そう', fxGuide: '家の金の肉球が見えた！', fxSniff: '煮干しの匂いだ。金の印を追おう！', fxLuck: 'ご加護！{n} 秒間、何にも当たりません', fxFish: '煮干しが {n} 匹！', fxDog: '犬に聞かれた。逃げて！',
     eat: 'おいしい！', eatHp: 'おいしい！ 体力 +1', more: '　あと {n} 匹', full: '力が戻った。おうちへ帰ろう！', short: '人に戻るには、煮干しがあと {n} 匹！', near: 'ごはんのにおい。おうちはすぐそこ！', nearShort: 'おうちは近い。煮干しはあと {n} 匹',
+    share: 'シェア', copied: 'コピーしました！', copiedHint: 'Threads、Instagram、LINE などに貼り付けられます。', copyBy: '下の文字を選んでコピーしてください：', shareWin: '{cat}になって、{t} でおうちに帰れた！', shareLose: '{cat}になって、帰る前に日が暮れた…', shareAsk: 'あなたはおうちに帰れる？',
     win: 'おうちに着いた', winNote: '人に戻れた！', lose: '日が暮れた', loseNote: '人に戻れなかった…', again: 'もう一度', retry: '再挑戦', home: 'タイトルへ', homing: '戻っています…', time: '時間', hits: 'けが', fish: '煮干し', best: '最速', hitsN: '{n} 回', ateN: '{n} 匹',
   },
 };

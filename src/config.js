@@ -37,6 +37,8 @@ export const CFG = {
   // 猫好きの通行人：see = 気づく距離、rate = 1 秒あたりの気づきやすさ、love = 近づき始めるまでの秒数、speed = 近づく速さ、give = あきらめるまでの秒数
   // reach = 抱き上げる距離、kneel = なでる人がひざをつく距離、pet = なでる秒数、far = 抱っこで運ぶ距離（m）、walk = 抱っこ中の速さ、taps = 抜け出すのに必要な回数、first / rest = 最初と次までの間隔（秒）、call = 「喵」で寄ってくる割合
   fan: { see: 6, rate: 1, love: 1, speed: 2, give: 4.5, reach: .9, kneel: 1.3, pet: 3, far: 20, walk: 1.5, taps: 5, first: 6, rest: 10, call: .5 },
+  // 對白：reach = 幾近先傾到偈、every = 路人隔幾多秒講一句、hint = 指路同魚乾標記維持幾多秒、luck = 神明保佑幾多秒、type = 每秒出幾多隻字
+  talk: { reach: 1.9, every: [6, 11], hint: 16, luck: 10, type: 26 },
   meowRange: 5,         // 「喵」が届く距離
   eatRange: 0.4,        // この距離まで近づくと煮干しを食べる
   startSafe: 3,         // 歩き始めの数秒は蹴られない（通行人も避けて通る）

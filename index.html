@@ -18,6 +18,19 @@ addEventListener('error', function (e) {
 </script>
 <meta name="claude:search" content="A first-person 3D browser game for phones: you turn into a cat at dusk, memorise a bird's-eye map of a Japanese neighbourhood, then walk home at 30 cm eye height with four on-screen direction buttons, dodging pedestrians and street clutter. Written in Cantonese, warm sunset look.">
 <meta name="theme-color" content="#2a1830">
+<meta name="description" content="黃昏行過神社，忽然變咗隻貓。用貓嘅高度，搵路返屋企。 Passed a shrine, became a cat. Find your way home at cat height. 神社を通ったら、ねこになった。">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<!-- 貼連結時嘅預覽（網址要寫完整）。圖喺 tools/og.html 整 -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="貓貓返屋企">
+<meta property="og:title" content="貓貓返屋企｜A Cat’s Way Home｜ねこかえり">
+<meta property="og:description" content="黃昏行過神社，忽然變咗隻貓。用貓嘅高度，搵路返屋企。 Passed a shrine, became a cat. Find your way home at cat height. 神社を通ったら、ねこになった。">
+<meta property="og:url" content="https://gamenekokaeri.github.io/">
+<meta property="og:image" content="https://gamenekokaeri.github.io/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@500;700;900&family=Dela+Gothic+One&display=swap">
@@ -32,6 +45,7 @@ addEventListener('error', function (e) {
 <div id="lids" aria-hidden="true"><i></i><i></i></div>
 
 <section id="title" class="screen">
+  <button id="share" class="ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4M6 12H5v8h14v-8h-1"/></svg><span data-t="share">分享</span></button>
   <label id="langbox" class="ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.5 3.5 3.5 14.5 0 18M12 3c-3.5 3.5-3.5 14.5 0 18"/></svg><select id="lang" aria-label="Language / 語言 / 言語"><option value="zh" lang="zh-Hant-HK">中文（香港）</option><option value="tw" lang="zh-Hant-TW">中文（台灣）</option><option value="en" lang="en">English</option><option value="ja" lang="ja">日本語</option></select></label>
   <header><h1><span data-t="title1">貓貓</span><span data-t="title2">返屋企</span></h1><p data-t="lead">黃昏行過神社，忽然變咗隻貓。</p></header>
   <button class="who" id="prev" data-tl="swap" aria-label="換另一個人"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><button class="who" id="next" data-tl="swap" aria-label="換另一個人"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
@@ -50,6 +64,7 @@ addEventListener('error', function (e) {
   <p id="peekbar"><span></span></p>
 </section>
 
+<div id="says" aria-hidden="true"></div>
 <section id="hud" hidden>
   <div id="hearts" role="img" data-tl="hp" aria-label="體力"></div>
   <div id="tools"><button id="peek" class="ghost"><svg viewBox="0 0 24 24"><path d="M9 4 3 6.5v13L9 17l6 3 6-2.5v-13L15 7 9 4Zm0 0v13m6-10v13"/></svg><span></span></button><button id="mute" class="ghost" data-tl="sound" aria-label="聲音"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6m2.5-8.5a7.5 7.5 0 0 1 0 11"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/></svg></button></div>
@@ -68,13 +83,16 @@ addEventListener('error', function (e) {
   <button id="meow" data-t="meow" data-tl="meowL" aria-label="喵，叫停路人">喵</button>
 </section>
 
+<section id="talk" hidden><p id="t-name"></p><p id="t-line" aria-hidden="true"></p><p id="t-full" aria-live="polite"></p><div id="t-acts"></div></section>
+
 <button id="quit" class="ghost" data-tl="quit" aria-label="退出，返主畫面" hidden><svg viewBox="0 0 24 24"><path d="M10 4H5.5v16H10M14.5 8l4 4-4 4m4-4H10"/></svg></button>
 <dialog id="ask" aria-labelledby="ask-t" aria-describedby="ask-n"><h3 id="ask-t" data-t="ask">返去主畫面？</h3><p id="ask-n" data-t="askNote">今次玩到嘅進度唔會保留。</p><button id="ask-no" class="btn" data-t="askNo">繼續玩</button><button id="ask-yes" class="ghost" data-t="home">返主頁</button></dialog>
 
 <section id="end" class="screen" hidden>
   <header><h2 id="e-title" data-t="win">返到屋企喇</h2><p id="e-note"></p></header>
-  <div class="card"><dl><div><dt data-t="time">時間</dt><dd id="e-time"></dd></div><div><dt data-t="hits">受傷</dt><dd id="e-hits"></dd></div><div><dt data-t="fish">魚乾</dt><dd id="e-fish"></dd></div><div><dt data-t="best">最快</dt><dd id="e-best"></dd></div></dl><div class="levels" role="radiogroup" data-tl="level" aria-label="難度"><button role="radio" data-l="easy" data-t="easy">簡單</button><button role="radio" data-l="normal" data-t="normal">普通</button><button role="radio" data-l="hard" data-t="hard">困難</button></div><button id="again" class="btn" data-t="again">再行一次</button><button id="home" class="ghost" data-t="home">返主頁</button></div>
+  <div class="card"><dl><div><dt data-t="time">時間</dt><dd id="e-time"></dd></div><div><dt data-t="hits">受傷</dt><dd id="e-hits"></dd></div><div><dt data-t="fish">魚乾</dt><dd id="e-fish"></dd></div><div><dt data-t="best">最快</dt><dd id="e-best"></dd></div></dl><div class="levels" role="radiogroup" data-tl="level" aria-label="難度"><button role="radio" data-l="easy" data-t="easy">簡單</button><button role="radio" data-l="normal" data-t="normal">普通</button><button role="radio" data-l="hard" data-t="hard">困難</button></div><button id="again" class="btn" data-t="again">再行一次</button><p id="ends"><button id="share2" class="ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4M6 12H5v8h14v-8h-1"/></svg><span data-t="share">分享</span></button><button id="home" class="ghost" data-t="home">返主頁</button></p></div>
 </section>
+<div id="shared" role="status" hidden></div>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

@@ -125,7 +125,7 @@ export function buildCity(scene, mats, atlas, map) { // map = maps.js の地図�
     const bw = w - .8, bd = d - 2, zf = -1.4, cz = zf - bd / 2; b.box('wood', 0, 0, cz, bw, 3.6, bd, '#7c573a', { ao: true }); b.box('plaster', 0, 2.5, cz, bw + .03, 1.1, bd + .03, '#f1e7d2'); gable(bw, bd, 3.6, 2.4, .8, '#46525e', cz, '#f1e7d2', 'plaster'); b.solid(0, cz, bw, bd);
     b.at(0, 0, zf + 1, 0, () => { b.box('wood', -1.5, 0, 0, .2, 2.7, .2, '#6b4830'); b.box('wood', 1.5, 0, 0, .2, 2.7, .2, '#6b4830'); b.solid(-1.5, 0, .2, .2); b.solid(1.5, 0, .2, .2); gable(3.4, 2, 2.75, .95, .25, '#46525e', -.3, '#f1e7d2', 'plaster'); b.pic('signGlow', 'sento', 0, 2.85, .74, 1.9, .5, '#e8dcc4'); b.pic('sign', 'noren0', 0, 1.75, .02, 2.6, .95); });
     b.box('glow', 0, .1, zf + .01, 2.4, 2.3, .03, '#efb469'); for (const x of [-1.2, -.4, .4, 1.2]) b.box('wood', x, .1, zf + .04, .08, 2.3, .06, '#5a3c28'); for (const s of [-1, 1]) win(s * bw * .34, 1.1, zf, bw * .18, 1.2, true);
-    b.at(-bw * .32, 0, -d + 1.6, 0, () => { b.cyl('tile', 0, 0, 0, .75, .48, 17, '#b5492f', { n: 18, ao: true }); b.cyl('flat', 0, 16.6, 0, .54, .54, .5, '#efe6d6', { n: 18 }); b.cyl('flat', 0, 12.4, 0, .6, .59, .5, '#efe6d6', { n: 18 }); b.solidC(0, 0, .8); }); info.landmarks.push({ id: 'sento', p: b.world(0, 8, -d / 2) });
+    b.at(-bw * .32, 0, -d + 1.6, 0, () => { b.cyl('tile', 0, 0, 0, .75, .48, 17, '#b5492f', { n: 18, ao: true }); b.cyl('flat', 0, 16.6, 0, .54, .54, .5, '#efe6d6', { n: 18 }); b.cyl('flat', 0, 12.4, 0, .6, .59, .5, '#efe6d6', { n: 18 }); b.solidC(0, 0, .8); }); info.landmarks.push({ id: 'sento', p: b.world(0, 8, -d / 2), gate: b.world(0, 0, .5) });
   }
 
   // ───── 特別街區 ─────
@@ -143,7 +143,7 @@ export function buildCity(scene, mats, atlas, map) { // map = maps.js の地図�
     });
     for (const [x, z, w, d] of [[cx, z0 + .1, x1 - x0, .16], [cx, z1 - .1, x1 - x0, .16]]) b.at(x, 0, z, 0, () => { b.box('block', 0, 0, 0, w, 1.2, d, '#b1aa9c', { ao: true }); b.solid(0, 0, w, .2, true, 1.2); });
     b.at(x0 + .1, 0, cz, 0, () => { b.box('block', 0, 0, 0, .16, 1.2, z1 - z0, '#b1aa9c', { ao: true }); b.solid(0, 0, .2, z1 - z0, true, 1.2); });
-    info.landmarks.push({ id: 'shrine', p: new THREE.Vector3(cx, 6, cz) });
+    info.landmarks.push({ id: 'shrine', p: new THREE.Vector3(cx, 6, cz), gate: new THREE.Vector3(x1 + .5, 0, cz) });
   }
 
   function park(x0, x1, z0, z1) {
@@ -156,7 +156,7 @@ export function buildCity(scene, mats, atlas, map) { // map = maps.js の地図�
       b.at(3, .03, 2.5, 0, () => { for (const x of [-1.6, 1.6]) for (const s of [-1, 1]) { b.geo('paint', new THREE.CylinderGeometry(.035, .035, 2.3, 8), x, 1.08, s * .38, '#3e8a5c', { rx: s * -.34 }); b.solidC(x, s * .75, .06); } b.geo('paint', new THREE.CylinderGeometry(.035, .035, 3.3, 8), 0, 2.15, 0, '#3e8a5c', { rz: Math.PI / 2 }); for (const x of [-.7, .7]) { b.box('wood', x, .42, 0, .5, .04, .2, '#a06d3c', { bottom: true }); for (const s of [-1, 1]) b.cyl('metal', x + s * .22, .45, 0, .008, .008, 1.7, '#aaa', { n: 4 }); } });
       for (const [x, z, h] of [[-W / 2 + 2, -D / 2 + 2, 6], [W / 2 - 2, -D / 2 + 2.4, 7], [W / 2 - 2, D / 2 - 2.2, 6], [-W / 2 + 2.4, D / 2 - 2.6, 5.4], [1.5, -D / 2 + 2, 6.4]]) b.at(x, .03, z, 0, () => tree(b, rng, h, rng.pick(['#6b9a45', '#e0a03c', '#c9652f', '#5d8a3c'])));
       b.at(4.5, .03, -3, -.6, () => P.bench(b)); b.at(-4, .03, 4, 1.57, () => P.bench(b));
-    }); info.landmarks.push({ id: 'park', p: new THREE.Vector3(cx, 5, cz) });
+    }); info.landmarks.push({ id: 'park', p: new THREE.Vector3(cx, 5, cz), gate: new THREE.Vector3(cx, 0, z1 + .5) });
   }
 
   function parking(x0, x1, z0, z1, sL, sR) { // sL / sR = 西 / 東の道が商店街か。建物を商店街の側に置く

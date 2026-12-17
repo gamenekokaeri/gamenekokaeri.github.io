@@ -72,6 +72,7 @@ export class Sound {
   pant(v, x, z) { this.play('pant', { v: .22 * v, pan: this.side(x, z) }); }
   hit() { this.play('hit', { v: 1, send: .12 }); this.meow(.72, 'yelp'); }
   love(wait = 0) { [[78, 0], [83, .09], [86, .19]].forEach(([m, w]) => this.play('box86', { v: .26, rate: Math.pow(2, (m - 86) / 12), wait: wait + w, exact: true, send: .45 })); }
+  babble(pitch, x, z) { this.play('box74', { v: .07, rate: pitch * rand(.85, 1.2) * .7, pan: this.side(x, z), send: .06, hold: .05, exact: true }); } // 傾偈嘅時候，字一路出一路響
   // ───── 介面 ─────
   ui() { this.play('ui', { v: .72, exact: true }); }
   tick() { this.play('tick', { v: .7, exact: true }); }
