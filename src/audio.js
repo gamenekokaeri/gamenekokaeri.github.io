@@ -15,6 +15,7 @@ export class Sound {
   paw() { this.hiss('bandpass', 900, 1.2, .035, .035); }
   bell(v) { for (const k of [0, .13]) { this.tone('sine', 2380, 2370, .5, .11 * v, k); this.tone('sine', 3560, 3550, .35, .06 * v, k); } }
   hit() { this.tone('sine', 190, 55, .22, .6); this.hiss('lowpass', 900, .7, .1, .5); }
+  eat() { for (const k of [0, .11, .2]) { this.hiss('bandpass', 2600 - k * 2500, 1.1, .05, .3, k); this.tone('square', 210, 120, .035, .05, k); } this.tone('triangle', 660, 990, .16, .13, .3); this.tone('triangle', 990, 1320, .22, .11, .4); }
   bump() { this.tone('sine', 130, 70, .09, .18); }
   sparkle() { const S = [523, 587, 784, 880, 1047, 1175, 1568, 1760]; for (let i = 0; i < 34; i++) this.tone('sine', S[i % 8] * (i > 16 ? 2 : 1), S[i % 8] * (i > 16 ? 2 : 1), .7, .05 + i * .0012, 1.3 + i * .155 * (1 - i * .004)); this.hiss('bandpass', 3000, .5, 2.6, .07, 4, 2.4); }
   boom() { this.tone('sine', 90, 36, 1.5, .5); for (const f of [523, 784, 1047, 1318]) this.tone('triangle', f, f, 2.4, .09, 0, .01); }

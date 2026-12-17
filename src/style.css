@@ -55,7 +55,7 @@ header p{margin-top:16px;font-size:17px;text-shadow:0 1px 10px rgba(20,5,30,.9)}
 #pad [data-k=up]{left:calc(var(--s)*1.05);top:0}#pad [data-k=left]{left:0;top:calc(var(--s)*1.05)}#pad [data-k=right]{right:0;top:calc(var(--s)*1.05)}#pad [data-k=down]{left:calc(var(--s)*1.05);bottom:0}
 #whiskers{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity 1s}#whiskers.on{opacity:.5}
 #whiskers svg{position:absolute;top:56%;width:25vw;max-width:150px;left:-4vw;fill:none;stroke:#fff8ea;stroke-width:1.3;stroke-linecap:round}#whiskers svg+svg{left:auto;right:-4vw;transform:scaleX(-1)}
-dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:20px}dt{font-size:14px;opacity:.85}dd{margin:0;font-weight:900;font-size:26px;color:var(--gold);font-variant-numeric:tabular-nums}
+dl{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:20px}dt{font-size:14px;opacity:.85}dd{margin:0;font-weight:900;font-size:23px;white-space:nowrap;color:var(--gold);font-variant-numeric:tabular-nums}
 @media(orientation:landscape) and (max-height:560px){h1{font-size:19vh}h1 span{display:inline}.screen{padding-top:calc(4vh + var(--st));padding-bottom:calc(5vh + var(--sb))}h2{font-size:42px}#pad{--s:15vh;left:auto;right:24px;transform:none;bottom:14px}}
 @media(orientation:landscape){#mapui{align-items:flex-end}#mapcard{max-width:290px}#end{align-items:flex-end}#end .card{max-width:330px}}
 @media(prefers-reduced-motion:reduce){.pin i{animation:none}*{transition:none!important}}

@@ -12,14 +12,15 @@ export const CFG = {
     accel: 9,
     turnAccel: 12,
   },
-  // 難易度。dist = 屋企までの道のり（m）、hp = 体力、peeks = 地図を見られる回数
+  // 難易度。dist = 屋企までの道のり（m）、hp = 体力、peeks = 地図を見られる回数、fish = 煮干しの数
   // people = 近くにいる通行人の数、speed = 歩く速さの倍率、aware = 猫に気づいてよける人の割合
   levels: {
-    easy: { name: '簡單', dist: [90, 120], hp: 5, peeks: 5, people: 28, speed: .85, aware: .6 },
-    normal: { name: '普通', dist: [120, 155], hp: 3, peeks: 3, people: 42, speed: 1, aware: .35 },
-    hard: { name: '困難', dist: [155, 185], hp: 2, peeks: 1, people: 56, speed: 1.15, aware: .15 },
+    easy: { name: '簡單', dist: [90, 120], hp: 5, peeks: 5, fish: 12, people: 28, speed: .85, aware: .6 },
+    normal: { name: '普通', dist: [120, 155], hp: 3, peeks: 3, fish: 9, people: 42, speed: 1, aware: .35 },
+    hard: { name: '困難', dist: [155, 185], hp: 2, peeks: 1, fish: 6, people: 56, speed: 1.15, aware: .15 },
   },
   invuln: 1.8,          // 被踢之後幾耐唔會再受傷
+  eatRange: 0.4,        // この距離まで近づくと煮干しを食べる
   startSafe: 3,         // 歩き始めの数秒は蹴られない（通行人も避けて通る）
   knock: 4.2,           // 被踢開嘅初速
   peekTime: 4.5,
