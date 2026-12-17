@@ -91,11 +91,12 @@ export class Builder {
   ball(mat, x, y, z, r, color, o = {}) { this.gs ||= new THREE.SphereGeometry(1, 12, 9); this.geo(mat, this.gs, x, y, z, color, { ...o, sx: r * (o.sx || 1), sy: r * (o.sy || 1), sz: r * (o.sz || 1) }); }
 
   // 本地方形 → 世界座標碰撞框（只支援 90° 倍數旋轉，其他角度會用外框）
-  solid(x, z, w, d, cat = true, top = Infinity) {
+  solid(x, z, w, d, cat = true, top = Infinity, o) {
     const a = this.world(x - w / 2, 0, z - d / 2), b = this.world(x + w / 2, 0, z + d / 2), c = this.world(x - w / 2, 0, z + d / 2), e = this.world(x + w / 2, 0, z - d / 2);
-    this.colliders.box(Math.min(a.x, b.x, c.x, e.x), Math.max(a.x, b.x, c.x, e.x), Math.min(a.z, b.z, c.z, e.z), Math.max(a.z, b.z, c.z, e.z), cat, top);
+    this.colliders.box(Math.min(a.x, b.x, c.x, e.x), Math.max(a.x, b.x, c.x, e.x), Math.min(a.z, b.z, c.z, e.z), Math.max(a.z, b.z, c.z, e.z), cat, top, o);
   }
-  solidC(x, z, r, cat = true) { const p = this.world(x, 0, z); this.colliders.circle(p.x, p.z, r, cat); }
+  perch(x, z, w, d, top, o) { this.solid(x, z, w, d, false, top, { perch: 'pad', air: true, ...o }); } // 唔擋路，淨係畀貓跳上去企嘅面（車頂、長凳、簷篷）
+  solidC(x, z, r, cat = true, top) { const p = this.world(x, 0, z); this.colliders.circle(p.x, p.z, r, cat, top); } // top = 高度，矮嘅嘢貓可以跳過
 
   build(scene, mats) {
     let tris = 0;

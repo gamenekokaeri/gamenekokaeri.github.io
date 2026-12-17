@@ -14,6 +14,11 @@
 - 靜態模型一律經 `Builder` 加入，會按材質同區域合併。唔好逐件 `scene.add(new Mesh())`，draw call 會爆。
 - `Builder` 入面建築物嘅正面係本地 +z，屋身向 -z 伸延。
 - 碰撞：`b.solid()`／`b.solidC()`，最後一個參數 `false` = 只擋路人，貓可以鑽過。`solid()` 只準確支援 90° 倍數旋轉。
+- 畀貓跳上去嘅嘢：`b.solid(..., true, 高度, { perch: 'pad', mat })`；唔擋路淨係企得嘅面（車頂、簷篷）用 `b.perch()`。`solidC()` 加高度 = 跳得過。貓企喺高處時 `cat.high = true`，路人同狗就掂唔到。
+- 聲音素材喺 `synth.js`（純計算，node 都行到），手機喇叭播唔到 250Hz 以下，撞擊聲一定要有中頻。
+- 貓叫同狗吠係真錄音：`audio.js` 嘅 `CLIPS`（檔案、由幾秒到幾秒），載入唔到先用 `synth.js` 嘅 `voice()` 版本。加錄音要喺 `licenses.txt` 寫來源。
+- 加一款貓：`cat.js` 嘅 `COATS` 加一行，`lang.js` 加個名。加一個主角：`human.js` 嘅 `PEOPLE` 加一行，`lang.js` 加個名。
+- 介面文字有四種語言（`lang.js`），加字要四種都加。
 - 矮過貓眼嘅空間（例如車底）要登記入 `colliders.crouch`，鏡頭先會降低。
 - 街區用固定種子生成。喺 `city.js` 中間加減 `rng()` 呼叫，會令後面所有嘢換樣。
 - 路人係 `InstancedMesh`，每種部件一個 draw call。加新部件要同時改 `GEO`、`COUNT`、`pose()`。
@@ -30,4 +35,4 @@
 ## 未做
 - 真機手感：轉身速度、會唔會 3D 暈（`config.js` 嘅 `turn`、`walk`、`run`）
 - 多關卡、隨機起點、狗等其他危險
-- 寫實街景（例如生成場景）同真人聲效
+- 寫實街景（例如生成場景）

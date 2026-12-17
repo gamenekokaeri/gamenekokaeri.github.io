@@ -59,27 +59,28 @@ export class Dogs {
     const ok = (!this.col.isCrouch(q.x, q.z) || this.col.isCrouch(d.x, d.z)) && Math.hypot(q.x - d.x, q.z - d.z) < s + .1 && !this.col.resolve({ x: q.x, z: q.z }, .14, true), m = ok ? Math.hypot(q.x - d.x, q.z - d.z) : 0; if (ok) { d.x = q.x; d.z = q.z; } d.stuck = m < d.v * dt * .35 ? d.stuck + dt : Math.max(0, d.stuck - dt); d.ph += m * 11; return l;
   }
   stop(d, dt) { d.v = damp(d.v, 0, 10, dt); }
-  bark(d, cd, gap) { if (d.voice <= 0) { d.voice = gap; d.nod = 1; this.audio.bark(clamp(1.15 - cd / 16, .15, 1)); } }
+  bark(d, cd, gap) { if (d.voice <= 0) { d.voice = gap; d.nod = 1; this.audio.bark(clamp(1.15 - cd / 16, .15, 1), d.x, d.z, [1, .88, 1.12, .94][this.list.indexOf(d) % 4], gap); } }
 
   // 追いついたら onCatch(dx, dz) を呼ぶ
   update(dt, t, cat, safe, speed, onCatch) {
-    const D = CFG.dog, T = this.trail, high = cat.y > .3 || !!cat.jump, hid = high || this.col.isCrouch(cat.x, cat.z), e = T[T.length - 1]; if (!high && (!e || Math.hypot(e[0] - cat.x, e[1] - cat.z) > .3)) T.push([cat.x, cat.z]);
+    const D = CFG.dog, T = this.trail, high = cat.high || cat.y > 1, hid = high || this.col.isCrouch(cat.x, cat.z), e = T[T.length - 1]; if (!high && (!e || Math.hypot(e[0] - cat.x, e[1] - cat.z) > .3)) T.push([cat.x, cat.z]);
     for (const d of this.list) {
       const cx = cat.x - d.x, cz = cat.z - d.z, cd = Math.hypot(cx, cz); d.t += dt; d.rest -= dt; d.voice -= dt; const face = () => { d.yaw += angDiff(d.yaw, Math.atan2(cx, cz)) * Math.min(1, dt * 7); };
       if (d.state === 'sleep' || d.state === 'walk' || d.state === 'back') {
         if (d.rest <= 0 && !safe && !hid && cd < (d.state === 'sleep' ? D.wake : D.see) && this.clear(d.x, d.z, cat.x, cat.z, .05)) { this.set(d, 'alert'); d.voice = 0; continue; }
-        if (cd < 9 && d.voice <= 0) { d.voice = 2.6; this.audio.pant((1 - cd / 9) * (d.state === 'sleep' ? .5 : 1)); }
+        if (cd < 9 && d.voice <= 0) { d.voice = 2.6; this.audio.pant((1 - cd / 9) * (d.state === 'sleep' ? .5 : 1), d.x, d.z); }
         if (d.state === 'sleep') this.stop(d, dt);
         else if (d.state === 'walk') { if (d.to && this.go(d, d.to[0], d.to[1], .8, dt) > .15 && d.stuck < .6) continue; this.stop(d, dt); d.to = null; d.wait = (d.wait || 0) - dt; if (d.wait < 0) { d.wait = 1 + Math.random() * 3; const a = Math.random() * 6.28, r = 1 + Math.random() * 2, x = d.hx + Math.cos(a) * r, z = d.hz + Math.sin(a) * r; if (this.clear(d.x, d.z, x, z, R + .03)) { d.to = [x, z]; d.stuck = 0; } } }
         else { const p = d.path[d.path.length - 1]; if (!p) { if (Math.hypot(d.x - d.hx, d.z - d.hz) > 3.5) { d.hx = d.x; d.hz = d.z; } this.set(d, d.sleepy ? 'sleep' : 'walk'); continue; } if (this.go(d, p[0], p[1], 1.5, dt) < .25) d.path.pop(); else if (d.stuck > 1.5) { d.path.pop(); d.stuck = 0; } } // 来た道を戻る
       } else if (d.state === 'alert') { this.stop(d, dt); face(); this.bark(d, cd, .42); if (d.t > D.notice) this.set(d, 'chase'); }
       else if (d.state === 'chase') {
         const p = d.path[d.path.length - 1]; if (!p || Math.hypot(p[0] - d.x, p[1] - d.z) > .5) d.path.push([d.x, d.z]);
-        if (hid && cd < 3.2) { this.set(d, 'guard'); continue; } if (Math.hypot(d.x - d.hx, d.z - d.hz) > D.range || cd > 11 || d.t > 16 || d.stuck > 1.1) { this.quit(d); continue; }
+        if (cat.nest) { this.quit(d); continue; } if (hid && cd < 3.2) { this.set(d, 'guard'); continue; } // 紙箱に隠れた猫は見失う
+        if (Math.hypot(d.x - d.hx, d.z - d.hz) > D.range || cd > 11 || d.t > 16 || d.stuck > 1.1) { this.quit(d); continue; }
         this.bark(d, cd, 1.5); if (safe && cd < .9) { this.stop(d, dt); face(); continue; } // 無敵中の猫には近づきすぎない
         let q = [cat.x, cat.z]; if (!hid && this.clear(d.x, d.z, cat.x, cat.z, R - .02)) d.k = T.length; else { if (d.k >= T.length) { d.k = T.length - 1; while (d.k > 0 && d.k > T.length - 60 && !this.clear(d.x, d.z, T[d.k][0], T[d.k][1], R - .04)) d.k--; } while (d.k < T.length - 1 && Math.hypot(T[d.k][0] - d.x, T[d.k][1] - d.z) < .35) d.k++; q = T[d.k] || q; } // 見えないときは猫の足あとをたどる
         this.go(d, q[0], q[1], speed, dt); if (!hid && Math.hypot(cat.x - d.x, cat.z - d.z) < D.reach) { if (onCatch(cx / (cd || 1), cz / (cd || 1))) { this.set(d, 'happy'); d.rest = 10; } }
-      } else if (d.state === 'guard') { face(); this.bark(d, cd, .7); if (cd > 1.3 && d.t < 1.2 && d.stuck < .2) this.go(d, cat.x, cat.z, 2, dt); else this.stop(d, dt); if (!hid && cd < D.see) this.set(d, 'chase'); else if (d.t > D.guard || cd > D.see) this.quit(d); } // 塀の下や車の外で吠えて待つ
+      } else if (d.state === 'guard') { if (cat.nest) { this.quit(d); continue; } face(); this.bark(d, cd, .7); if (cd > 1.3 && d.t < 1.2 && d.stuck < .2) this.go(d, cat.x, cat.z, 2, dt); else this.stop(d, dt); if (!hid && cd < D.see) this.set(d, 'chase'); else if (d.t > D.guard || cd > D.see) this.quit(d); } // 塀の下や車の外で吠えて待つ
       else if (d.state === 'happy') { this.stop(d, dt); face(); if (d.t > 2.5) this.set(d, 'back'); }
     }
     if (T.length > 400 && !this.list.some(d => d.state === 'chase')) T.splice(0, 300);

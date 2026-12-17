@@ -109,7 +109,7 @@ export class People {
   fanStep(p, dt, cat) { // true = このフレームは普通に歩かない
     const f = p.fan, F = CFG.fan, dx = cat.x - p.x, dz = cat.z - p.z, d = Math.hypot(dx, dz) || 1; f.t += dt; p.low = damp(p.low, f.s === 'pet' ? 1 : 0, 6, dt); p.hug = damp(p.hug, f.s === 'carry' ? 1 : 0, 8, dt); if (f.s === 'carry') return false;
     p.yaw += angDiff(p.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 7); p.still = damp(p.still, f.s === 'come' ? 0 : 1, 9, dt); if (f.s === 'pet') return true;
-    if (cat.r < 0 || cat.y > .3 || cat.jump || d > F.see + 2.5 || this.col.isCrouch(cat.x, cat.z)) { this.letGo(); return true; } // 塀の上、車の下、遠くへ逃げたらあきらめる
+    if (cat.r < 0 || cat.y > 1 || cat.high || d > F.see + 2.5 || this.col.isCrouch(cat.x, cat.z)) { this.letGo(); return true; } // 塀の上、車の下、遠くへ逃げたらあきらめる
     if (f.s === 'love') { if (f.t > F.love) { f.s = 'come'; f.t = 0; } return true; }
     const q = { x: p.x + dx / d * F.speed * dt, z: p.z + dz / d * F.speed * dt }; this.col.resolve(q, .26, false); const mv = Math.hypot(q.x - p.x, q.z - p.z); p.x = q.x; p.z = q.z; p.phase += mv / (1.42 * p.s) * Math.PI * 2; f.stuck = mv < F.speed * dt * .4 ? f.stuck + dt : 0;
     if (d < (f.mode === 'pet' ? F.kneel : F.reach)) { if (this.onGrab?.(p, f.mode)) { f.s = f.mode; f.t = 0; } else this.letGo(); } else if (f.t > F.give || f.stuck > .6) this.letGo(); return true;
@@ -136,11 +136,11 @@ export class People {
       const prog = ((tmp.x - p.x) * dx + (tmp.z - p.z) * dz) / (v * dt + 1e-6); if (prog < .35) { p.stuck += dt; if (p.stuck > .12) { p.stuck = 0; const m = this.width(p.e) / 2 - .5; p.side = clamp((lat > 0 ? -1 : 1) * rnd(.9, 2) + lat - p.lane, -m - p.lane, m - p.lane); p.hold = 1.1; } } else p.stuck = Math.max(0, p.stuck - dt * .5);
       p.hold = Math.max(0, (p.hold || 0) - dt); if (!p.hold) p.side = damp(p.side, 0, 1.2, dt);
       const mv = Math.hypot(tmp.x - p.x, tmp.z - p.z); p.x = tmp.x; p.z = tmp.z; p.yaw += angDiff(p.yaw, Math.atan2(hx, hz)) * Math.min(1, dt * 6); p.phase += p.bike ? mv * 1.9 : mv / (1.42 * p.s) * Math.PI * 2;
-      if (p.bike) { p.bell -= dt; if (cd < 9 && ahead > .75 && p.bell <= 0) { p.bell = 4; this.audio?.bell(clamp(1 - cd / 10, .2, 1)); } const bx = p.x + Math.sin(p.yaw) * .5, bz = p.z + Math.cos(p.yaw) * .5, ex = cat.x - bx, ez = cat.z - bz, d = Math.hypot(ex, ez); if (cat.y > .5 || cat.jump) { /* 塀の上・空中では当たらない */ } else if (d < cat.r + .2) onHit(ex / (d || 1), ez / (d || 1), p); else if (cd < cat.r + .3) onHit(cx / (cd || 1), cz / (cd || 1), p); }
+      if (p.bike) { p.bell -= dt; if (cd < 9 && ahead > .75 && p.bell <= 0) { p.bell = 4; this.audio?.bell(clamp(1 - cd / 10, .2, 1), p.x, p.z); } const bx = p.x + Math.sin(p.yaw) * .5, bz = p.z + Math.cos(p.yaw) * .5, ex = cat.x - bx, ez = cat.z - bz, d = Math.hypot(ex, ez); if (cat.y > 1 || cat.high) { /* 塀や箱の上では当たらない */ } else if (d < cat.r + .2) onHit(ex / (d || 1), ez / (d || 1), p); else if (cd < cat.r + .3) onHit(cx / (cd || 1), cz / (cd || 1), p); }
     }
     // 逐隻腳計：擺動緊嘅腳會踢到貓，企定嘅腳只會擋路
-    if (!(cat.y > .5 || cat.jump)) for (const p of L) { if (p.off || p.bike || Math.abs(p.x - cat.x) > 1 || Math.abs(p.z - cat.z) > 1) continue; { const ax = cat.x - p.x, az = cat.z - p.z, d = Math.hypot(ax, az); if (d < cat.r + .13 * p.s) { if (p.calm > 0 || p.fan) { const R = cat.r + .13 * p.s; cat.x = p.x + ax / (d || 1) * R; cat.z = p.z + az / (d || 1) * R; } else onHit(ax / (d || 1), az / (d || 1), p); continue; } } // 正正喺行路線上：一定會撞到
-      if (!p.fan) for (const f of p.feet) { const ax = cat.x - f.x, az = cat.z - f.z, R = cat.r + .1 * p.s, d = Math.hypot(ax, az); if (d < R) { if (f.swing) onHit(ax / (d || 1), az / (d || 1), p); else { cat.x = f.x + ax / (d || 1) * R; cat.z = f.z + az / (d || 1) * R; } } } }
+    if (!(cat.y > 1 || cat.high)) for (const p of L) { if (p.off || p.bike || Math.abs(p.x - cat.x) > 1 || Math.abs(p.z - cat.z) > 1) continue; { const ax = cat.x - p.x, az = cat.z - p.z, d = Math.hypot(ax, az); if (d < cat.r + .13 * p.s) { if (p.calm > 0 || p.fan) { const R = cat.r + .13 * p.s; cat.x = p.x + ax / (d || 1) * R; cat.z = p.z + az / (d || 1) * R; } else onHit(ax / (d || 1), az / (d || 1), p); continue; } } // 正正喺行路線上：一定會撞到
+      if (!p.fan && !cat.jump) for (const f of p.feet) { const ax = cat.x - f.x, az = cat.z - f.z, R = cat.r + .1 * p.s, d = Math.hypot(ax, az); if (d < R) { if (f.swing) onHit(ax / (d || 1), az / (d || 1), p); else { cat.x = f.x + ax / (d || 1) * R; cat.z = f.z + az / (d || 1) * R; } } } }
     this.pose(cat);
   }
 
@@ -158,7 +158,7 @@ export class People {
       for (let q = 0; q < 2; q++) {
         const [a, k, c] = legs[q], x = (q ? -1 : 1) * .085, ky = hip - L1 * Math.cos(a), kz = hz + L1 * Math.sin(a), ay = ky - L2 * Math.cos(a - k), az = kz + L2 * Math.sin(a - k), n = i * 2 + q, bare = !!o.skirt;
         this.put('thigh', n, R, x, hip, hz, -a, 1); this.put('shin', n, R, x, ky, kz, -(a - k), bare ? 0 : 1); this.put('bare', n, R, x, ky, kz, -(a - k), bare ? 1 : 0); const fp = p.bike ? 0 : clamp(-(a - k) * .62 - (a > .1 && c < .3 ? a * .6 : 0), -.5, .8); this.put('shoe', n, R, x, ay, az, fp); this.put('sole', n, R, x, ay, az, fp);
-        const f = p.feet[q]; f.x = p.x + (x * cs + (az + .04) * sn) * p.s; f.z = p.z + (-x * sn + (az + .04) * cs) * p.s; const sw = c > .15 && !(p.calm > 0); if (f.swing && !sw) { const d = Math.hypot(f.x - cat.x, f.z - cat.z); if (d < 5) this.audio?.step(1 - d / 5); } f.swing = sw;
+        const f = p.feet[q]; f.x = p.x + (x * cs + (az + .04) * sn) * p.s; f.z = p.z + (-x * sn + (az + .04) * cs) * p.s; const sw = c > .15 && !(p.calm > 0); if (f.swing && !sw) { const d = Math.hypot(f.x - cat.x, f.z - cat.z); if (d < 5) this.audio?.step(1 - d / 5, f.x, f.z); } f.swing = sw;
         const lean = p.bike ? .42 : .03 + p.low * .5, ax = (q ? -1 : 1) * .205, sy = hip + .06 + .49 * Math.cos(lean), sz = hz + .49 * Math.sin(lean), aa = p.bike ? 1.12 : -Math.sin(p.phase + q * Math.PI) * (o.bag && q ? .12 : .5) * (1 - p.still) * (1 - p.hug) + p.hug * 1.2 + (q ? 0 : p.low * (.95 + Math.sin((p.fan?.t || 0) * 7) * .13)), hx = ax * (1.12 - .72 * p.hug - (q ? 0 : .6 * p.low)); this.put('arm', n, R, ax, sy, sz, -aa, 1, (q ? -1 : 1) * (.06 - .3 * p.hug - (q ? 0 : .25 * p.low))); this.put('hand', n, R, hx, sy - .58 * Math.cos(aa), sz + .58 * Math.sin(aa), 0);
         if (q && !p.bike) this.put('bag', i, R, ax * 1.2, sy - .56 * Math.cos(aa), sz + .56 * Math.sin(aa), 0, o.bag && p.hug < .3 ? 1 : 0);
       }

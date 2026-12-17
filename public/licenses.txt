@@ -1,7 +1,7 @@
 貓貓返屋企 / Neko Kaeri / A Cat's Way Home
-Copyright (c) 2026 gamenekokaeri. All rights reserved.
+Copyright (c) 2026 nekokaeri (GitHub: gamenekokaeri). All rights reserved.
 
-This game uses the third-party software and fonts below.
+This game uses the third-party software, fonts and sound recordings below.
 
 ======================================================================
 three.js  https://threejs.org/
@@ -58,3 +58,14 @@ Fonts (loaded from Google Fonts)
 ======================================================================
 Chiron GoRound TC, Dela Gothic One, M PLUS Rounded 1c
 SIL Open Font License 1.1  https://openfontlicense.org/
+
+======================================================================
+Sound recordings (Freesound)
+======================================================================
+Trimmed and level-adjusted when the game loads. All are CC0 1.0
+(public domain dedication)  https://creativecommons.org/publicdomain/zero/1.0/
+
+cat-meow.mp3   "Cat Meowing" by lextrack        https://freesound.org/s/333916/
+cat-hurt.mp3   "cat meow short" by skymary      https://freesound.org/s/412017/
+cat-trill.mp3  "Cat trill 4" by MBPL            https://freesound.org/s/668825/
+dog-bark.mp3   "Single Dog Bark" by kwahmah_02  https://freesound.org/s/277058/

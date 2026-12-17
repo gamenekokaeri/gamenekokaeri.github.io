@@ -3,7 +3,8 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeSky } from './sky.js';
-import { makeCat, makeHuman, magicMaterial } from './cat.js';
+import { makeCat, magicMaterial } from './cat.js';
+import { makeHuman } from './human.js';
 import { smooth, lerp, clamp, damp } from './util.js';
 
 // 變貓開場：水面、巨月、鳥居、魔法陣；人形化成金粉，再聚返做一隻貓。
@@ -57,7 +58,7 @@ export function makeIntro(renderer, who = 'm') {
   // 櫻花瓣
   const PN = 130, pg = new THREE.PlaneGeometry(.05, .065, 2, 2); { const p = pg.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.abs(p.getX(i)) * .5 + p.getY(i) ** 2 * 5); pg.computeVertexNormals(); } const petals = new THREE.InstancedMesh(pg, new THREE.MeshStandardMaterial({ color: '#ffc3cf', side: THREE.DoubleSide, roughness: .6, emissive: '#7a3040', emissiveIntensity: .5 }), PN), ps = Array.from({ length: PN }, () => ({ x: (Math.random() - .5) * 7, y: Math.random() * 5, z: .5 - Math.random() * 6, r: Math.random() * 6, v: .25 + Math.random() * .3 })), pm = new THREE.Matrix4(), pq = new THREE.Quaternion(), pe = new THREE.Euler(), pv = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1); petals.frustumCulled = false; scene.add(petals);
 
-  const look = new THREE.Vector3(); let pet = 0;
+  const look = new THREE.Vector3(), short = (k) => { const g = makeHuman(k); if (!g.boundingBox) g.computeBoundingBox(); return Math.max(0, 1.7 - g.boundingBox.max.y); }; let pet = 0, dip = short(who); // dip = 背の低い人のとき、カメラを下げて足もとが掣に隠れないようにする
   return {
     scene, cam, cat,
     prepare(k) { body(k); }, // もう一人を先に作っておく
@@ -78,7 +79,7 @@ export function makeIntro(renderer, who = 'm') {
       burst.material.opacity = Math.exp(-((T - 6.85) ** 2) * 7) * .95 * (T > 5 ? 1 : 0); burst.scale.setScalar(.6 + smooth(6.2, 7.5, T) * 6);
       pet += dt; const wind = 1 + Math.exp(-((T - 7.2) ** 2) * 1.2) * 3; ps.forEach((p, i) => { p.y -= p.v * dt; p.x += (Math.sin(pet * .9 + p.r) * .25 - .16) * dt * wind; if (p.y < 0) { p.y = 4.6; p.x = (Math.random() - .5) * 8; } if (p.x < -4.5) p.x += 9; pm.compose(pv.set(p.x, p.y, p.z), pq.setFromEuler(pe.set(pet * 1.3 + p.r, p.r * 2 + pet * .7, pet + p.r)), one); petals.setMatrixAt(i, pm); }); petals.instanceMatrix.needsUpdate = true;
       // 鏡頭：遠景 → 推近人 → 沉到貓嘅高度
-      const a = smooth(0, 3.2, T), b = smooth(4.3, 7, T), d = smooth(7.2, 11, T), P = cam.aspect < 1; cam.position.set(Math.sin(time * .16) * .08 * (1 - b) + lerp(0, .42, b) - d * .62, lerp(lerp(1.35, 1.15, a), .4, b) - d * .06, lerp(lerp(P ? 6.6 : 6.4, 4.5, a), P ? 1.62 : 1.35, b) - d * .38); look.set(0, lerp(lerp(P ? 1.75 : 1.5, 1.15, a), .3, b) - d * .02, 0); cam.lookAt(look);
+      const a = smooth(0, 3.2, T), b = smooth(4.3, 7, T), d = smooth(7.2, 11, T), P = cam.aspect < 1; dip = damp(dip, short(who), 5, dt); const low = dip * (1 - b); cam.position.set(Math.sin(time * .16) * .08 * (1 - b) + lerp(0, .42, b) - d * .62, lerp(lerp(1.35, 1.15, a), .4, b) - d * .06 - low, lerp(lerp(P ? 6.6 : 6.4, 4.5, a), P ? 1.62 : 1.35, b) - d * .38); look.set(0, lerp(lerp(P ? 1.75 : 1.5, 1.15, a), .3, b) - d * .02 - low, 0); cam.lookAt(look);
       return Math.exp(-((T - 6.88) ** 2) * 16); // 白閃強度
     },
     dispose() { scene.traverse(o => { o.geometry?.dispose(); const m = o.material; if (m) { m.map?.dispose(); m.dispose(); } if (o.isInstancedMesh) o.dispose(); }); water.dispose(); },

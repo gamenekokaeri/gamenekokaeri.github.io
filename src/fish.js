@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CFG } from './config.js';
 import { merge } from './cat.js';
 
-// 煮干し：歩いて行ける場所だけを調べ、毎回ちがう位置に置く。食べると体力が 1 つ戻る。
+// 煮干し：歩いて行ける場所と、そこから 1 回で跳び乗れる場所だけを調べ、毎回ちがう位置に置く。食べると体力が 1 つ戻る。
 const CELL = .3, Y = .24, BEAM = 1.7; // Y = 浮かぶ高さ、BEAM = 光の柱の高さ（m）
 
 function fishGeo() { // 体長 約 38cm（遠くからも見えるよう大きめ）、頭 = +x
@@ -24,13 +24,18 @@ export class Fish {
   setMap(map, colliders) { this.map = map; this.col = colliders; this.next = null; this.spots = this.search(); }
   free(x, z, r) { return !this.col.resolve({ x, z }, r, true); }
   search() { // 仮の出発点から塗りつぶしで広げ、猫が本当に行ける場所を 車の下・奥まった場所・道ばた に分ける
-    const { x0, x1, z0, z1 } = this.map.bounds, nx = Math.ceil((x1 - x0) / CELL), nz = Math.ceil((z1 - z0) / CELL), seen = new Uint8Array(nx * nz), out = { car: [], deep: [], road: [] }, q = [];
-    const push = (i, j) => { if (i < 0 || j < 0 || i >= nx || j >= nz || seen[i + j * nx]) return; seen[i + j * nx] = 1; if (this.free(x0 + i * CELL, z0 + j * CELL, CFG.cat.radius + .01)) q.push(i, j); };
+    const { x0, x1, z0, z1 } = this.map.bounds, nx = Math.ceil((x1 - x0) / CELL), nz = Math.ceil((z1 - z0) / CELL), seen = new Uint8Array(nx * nz), reach = new Uint8Array(nx * nz), out = { car: [], deep: [], road: [], high: [] }, q = [];
+    const push = (i, j) => { if (i < 0 || j < 0 || i >= nx || j >= nz || seen[i + j * nx]) return; seen[i + j * nx] = 1; if (this.free(x0 + i * CELL, z0 + j * CELL, CFG.cat.radius + .01)) { q.push(i, j); reach[i + j * nx] = 1; } };
     push(Math.round((this.map.start.x - x0) / CELL), Math.round((this.map.start.z - z0) / CELL));
     for (let k = 0; k < q.length; k += 2) {
       const i = q[k], j = q[k + 1], x = x0 + i * CELL, z = z0 + j * CELL; push(i + 1, j); push(i - 1, j); push(i, j + 1); push(i, j - 1);
       const d = Math.min(...this.map.roadsX.map(r => Math.abs(x - r.c) - r.w / 2), ...this.map.roadsZ.map(r => Math.abs(z - r.c) - r.w / 2)); // 道の端からの距離（負 = 道の上）
       if (this.col.isCrouch(x, z)) out.car.push([x, z]); else if (d > 3 && this.free(x, z, .28)) out.deep.push([x, z]); else if (d < -.5 && this.free(x, z, .35)) out.road.push([x, z]);
+    }
+    for (const w of this.col.perches) { // 塀・箱・車の前など、地面から 1 回で乗れる場所
+      if (w.nest || w.slide || w.top < .25 || w.top > 1.45) continue; const ax = w.x1 - w.x0 > w.z1 - w.z0; for (const k of w.perch === 'wall' ? [.2, .5, .8] : [.5]) {
+        const x = ax ? w.x0 + (w.x1 - w.x0) * k : (w.x0 + w.x1) / 2, z = ax ? (w.z0 + w.z1) / 2 : w.z0 + (w.z1 - w.z0) * k, ok = [0, 1, 2, 3].some(a => { const dx = [1, -1, 0, 0][a], dz = [0, 0, 1, -1][a], h = (dx ? w.x1 - w.x0 : w.z1 - w.z0) / 2; return [.25, .4, .55].some(g => { const X = x + dx * (h + g), Z = z + dz * (h + g), i = Math.round((X - x0) / CELL), j = Math.round((Z - z0) / CELL); return i >= 0 && j >= 0 && i < nx && j < nz && reach[i + j * nx] && this.col.findPerch(x0 + i * CELL, z0 + j * CELL, -dx, -dz, CFG.cat.jumpRange)?.wall === w; }); }); if (ok) out.high.push([x, z, w.top]);
+      }
     }
     return out;
   }
@@ -43,15 +48,15 @@ export class Fish {
     for (let c = id(start); this.next[c] >= 0; c = this.next[c]) { const i = c % nx; out.push([x0 + i * CELL, z0 + (c - i) / nx * CELL]); if (this.next[c] === c) break; }
     return out;
   }
-  place(n, start, goal) { // 半分は屋企への道すじの近くに等間隔で、残りは奥まった場所・道ばた・車の下
+  place(n, start, goal) { // 半分は屋企への道すじの近くに等間隔で（跳ばなくても取れる）、残りは高い所・奥まった場所・車の下・道ばた
     this.list = []; const far = (x, z, gap) => Math.hypot(x - start.x, z - start.z) > 9 && Math.hypot(x - goal.x, z - goal.z) > 7 && this.list.every(f => Math.hypot(f.x - x, f.z - z) > gap);
-    const way = this.route(start, goal), half = Math.ceil(n / 2), add = (x, z, car) => this.list.push({ x, z, p: Math.random() * 6, h: car ? .01 : BEAM, eaten: false }); // 車の下では光の柱を出さない
+    const way = this.route(start, goal), half = Math.ceil(n / 2), add = (x, z, car, y = 0) => this.list.push({ x, z, y, p: Math.random() * 6, h: car ? .01 : BEAM, eaten: false }); // 車の下では光の柱を出さない
     for (let i = 0; i < half && way.length; i++) for (let t = 0; t < 60; t++) { const w = way[Math.floor((.08 + .84 * (i + Math.random()) / half) * way.length)], a = this.spots.road.filter(([x, z]) => Math.hypot(x - w[0], z - w[1]) < 1.8), s = a[Math.floor(Math.random() * a.length)]; if (s && far(s[0], s[1], 6)) { add(s[0], s[1], false); break; } }
-    for (let i = 0; i < n * 2 && this.list.length < n; i++) { const k = ['deep', 'road', 'deep', 'car'][i % 4], a = this.spots[k]; for (let t = 0; t < 90; t++) { const [x, z] = a[Math.floor(Math.random() * a.length)]; if (far(x, z, t < 60 ? 15 : 6)) { add(x, z, k === 'car'); break; } } }
+    for (let i = 0; i < n * 2 && this.list.length < n; i++) { const k = ['high', 'deep', 'car', 'high', 'road', 'deep'][i % 6], a = this.spots[k]; for (let t = 0; t < 90 && a.length; t++) { const [x, z, y] = a[Math.floor(Math.random() * a.length)]; if (far(x, z, t < 60 ? 15 : 6)) { add(x, z, k === 'car', y); break; } } }
     this.mesh.count = this.beam.count = this.list.length; this.glow.geometry.setDrawRange(0, this.list.length);
   }
-  eat(cat) { if (cat.y > .3) return false; const f = this.list.find(f => !f.eaten && Math.hypot(f.x - cat.x, f.z - cat.z) < CFG.eatRange); if (f) f.eaten = true; return !!f; }
+  eat(cat) { const f = this.list.find(f => !f.eaten && Math.abs(f.y - cat.y) < .4 && Math.hypot(f.x - cat.x, f.z - cat.z) < CFG.eatRange); if (f) f.eaten = true; return !!f; }
   update(t) {
-    const p = this.glow.geometry.attributes.position; this.list.forEach((f, i) => { const y = f.eaten ? -50 : Y + Math.sin(t * 2.2 + f.p) * .014; this.M.makeRotationY(t * 1.3 + f.p).setPosition(f.x, y, f.z); this.mesh.setMatrixAt(i, this.M); p.setXYZ(i, f.x, y, f.z); this.M.makeScale(1, f.h, 1).setPosition(f.x, f.eaten ? -50 : .02, f.z); this.beam.setMatrixAt(i, this.M); }); this.mesh.instanceMatrix.needsUpdate = this.beam.instanceMatrix.needsUpdate = true; p.needsUpdate = true;
+    const p = this.glow.geometry.attributes.position; this.list.forEach((f, i) => { const y = f.eaten ? -50 : f.y + Y + Math.sin(t * 2.2 + f.p) * .014; this.M.makeRotationY(t * 1.3 + f.p).setPosition(f.x, y, f.z); this.mesh.setMatrixAt(i, this.M); p.setXYZ(i, f.x, y, f.z); this.M.makeScale(1, f.h, 1).setPosition(f.x, f.eaten ? -50 : f.y + .02, f.z); this.beam.setMatrixAt(i, this.M); }); this.mesh.instanceMatrix.needsUpdate = this.beam.instanceMatrix.needsUpdate = true; p.needsUpdate = true;
   }
 }

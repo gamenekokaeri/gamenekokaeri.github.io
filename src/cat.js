@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-// 用程式砌嘅橘貓（坐姿）同埋開場嘅上班族背影。
+// 用程式砌嘅貓（坐姿，毛色睇 COATS）。主角嘅人形喺 human.js。
 // 想換真 3D 模型：用 GLTFLoader 載入，再喺 makeCat() 回傳同樣嘅 { group, body, update } 就得。
 
 const C = (h) => new THREE.Color(h);
@@ -58,12 +57,24 @@ export function magicMaterial(opt = {}) {
   m.userData.u = u; return m;
 }
 
-const ORANGE = C('#e08a3a'), DARK = C('#a9531c'), CREAM = C('#fff2dc'), tmp = new THREE.Color();
-const fur = (white) => (x, y, z) => { const st = Math.sin(y * 92 + Math.abs(x) * 26 + Math.sin(z * 40) * .7); tmp.copy(ORANGE).lerp(DARK, st > .45 ? Math.min(1, (st - .45) * 2.6) * .8 : 0); const w = white ? white(x, y, z) : 0; return tmp.clone().lerp(CREAM, Math.min(1, Math.max(0, w))); };
+const tmp = new THREE.Color(), PINK = C('#f0a79c');
+// ───── 毛色：加一款貓就加一行 ─────
+// base = 底色、dark = 斑紋、pale = 胸口同腳、str = 斑紋深淺、eye = 眼（內、中、外）、line = 眼線同嘴、arm = 第一視角左右手嘅毛色、toe = 手指；patch = 三色貓嘅色塊、point = 暹羅貓嘅深色面同腳
+const coat = (o) => ({ ...o, ...Object.fromEntries(['base', 'dark', 'pale', 'line'].map(k => [k, C(o[k])])) });
+const COATS = {
+  orange: coat({ base: '#e08a3a', dark: '#a9531c', pale: '#fff2dc', line: '#5a2d16', str: 1, nose: '#dd7a74', eye: ['#f7e27a', '#8fbf4d', '#3d6b2c'], arm: ['#e08a3a', '#e08a3a'], toe: '#fffaf0' }),
+  tuxedo: coat({ base: '#2b282c', dark: '#1a181b', pale: '#fbf6ee', line: '#120f10', str: .5, nose: '#d98a8a', eye: ['#ffe98a', '#e3b437', '#8a5a16'], arm: ['#2b282c', '#2b282c'], toe: '#fffaf0' }),
+  calico: coat({ base: '#fbf3e6', dark: '#fbf3e6', pale: '#fffaf2', line: '#4a2d20', str: 0, nose: '#e58b86', eye: ['#f9e58a', '#c9a640', '#6f5518'], arm: ['#e08f42', '#fbf3e6'], toe: '#fffaf0', patch: [C('#df8a3c'), C('#2f2a2b')] }),
+  grey: coat({ base: '#a5a09a', dark: '#4b4745', pale: '#f7f3ec', line: '#2c2624', str: 1, nose: '#c98580', eye: ['#e9f29a', '#86b84e', '#34652f'], arm: ['#a5a09a', '#a5a09a'], toe: '#fffaf0' }),
+  siamese: coat({ base: '#f0e2cb', dark: '#49342b', pale: '#f0e2cb', line: '#231713', str: 0, nose: '#5f433b', eye: ['#d5f1ff', '#5fb0e6', '#235a9c'], arm: ['#4b403e', '#4b403e'], toe: '#5a4d4a', point: true }),
+};
+export const CATS = Object.keys(COATS);
+const blob = (x, y, z) => Math.sin(x * 41 + 1.1 + Math.sin(y * 23) * .8) + Math.sin(y * 31 + x * 14 + .6) + Math.sin(z * 33 - 1.2 + Math.sin(x * 19)); // 三色貓嘅色塊分佈
+const fur = (c, hue) => (x, y, z) => { const st = Math.sin(y * 92 + Math.abs(x) * 26 + Math.sin(z * 40) * .7); return tmp.set(hue).lerp(c.dark, st > .45 ? Math.min(1, (st - .45) * 2.6) * .8 * c.str : 0).clone(); };
 const S = (r, w = 18, h = 14) => new THREE.SphereGeometry(r, w, h);
 
 // ───── 猫の造形（座った姿勢、正面 = +z）─────
-const HEAD = [0, .286, .052], HEAD_SCALE = 1.3, PINK = C('#f0a79c'), LINE = C('#5a2d16'); // 子猫らしく頭を大きく
+const HEAD = [0, .286, .052], HEAD_SCALE = 1.3; // 子猫らしく頭を大きく
 const squash = (y) => y < .06 ? y : .06 + (y - .06) / .76; // 足先はそのままで胴だけ短くする
 function catBody(x, y0, z) {
   const a = Math.abs(x), y = squash(y0);
@@ -84,43 +95,56 @@ const earCone = (x, y, z, r, o) => (Math.hypot(x, (z - o) / .5) - r * (1 - Math.
 const catEar = (x, y, z) => smax(smax(smax(earCone(x, y, z, .034, 0), y - .062, .006), -.012 - y, .004), -earCone(x, y - .001, z, .026, .0095), .002);
 
 const stripe = (v, w = .35) => ss(w, w + .4, Math.sin(v));
-function bodyColor(x, y0, z) { // 茶トラ：背中は横じま、ももは弧、胸と足先は白
+const bodyColor = (c) => (x, y0, z) => { // しま模様：背中は横じま、ももは弧、胸と足先は白
   const y = squash(y0), a = Math.abs(x), hx = Math.hypot(y + .02, z - .06), thigh = ss(.068, .08, a) * (1 - ss(.13, .15, y)), s = mix(stripe(y * 125 + a * 34 + Math.sin(z * 38) * .9), stripe(hx * 150 + 1), thigh);
-  tmp.copy(ORANGE).lerp(DARK, s * .82); const bib = ss(-.014, .014, Math.sin(y * 210 + z * 60) * .004 + z - .018 - a * .62 + (y - .2) * .12) * (1 - ss(.052, .075, a) * ss(.1, .14, y)), sock = 1 - ss(.028, .04, y - Math.max(0, z - .05) * .12), front = ss(.05, .066, z) * (1 - ss(.15, .2, y));
-  return tmp.clone().lerp(CREAM, sat(Math.max(bib, sock * ss(.0, .03, z), front)));
-}
-function headColor(x, y, z) { // 額の「M」、ほおのしま、目のふち、白い口もと
+  if (c.point) return tmp.copy(c.base).lerp(c.dark, sat(Math.max((1 - ss(.03, .085, y)) * ss(.02, .07, z), .22 * (1 - ss(-.1, .0, z)) * ss(.1, .2, y))) * .92).clone(); // 暹羅貓：腳深色，背脊微微深
+  tmp.copy(c.base).lerp(c.dark, s * .82 * c.str); if (c.patch) { const n = blob(x, y, z), up = ss(.05, .1, y + (a - .05) * .3); tmp.lerp(c.patch[0], ss(.35, .5, n) * up).lerp(c.patch[1], ss(.45, .6, -n) * up); } const bib = ss(-.014, .014, Math.sin(y * 210 + z * 60) * .004 + z - .018 - a * .62 + (y - .2) * .12) * (1 - ss(.052, .075, a) * ss(.1, .14, y)), sock = 1 - ss(.028, .04, y - Math.max(0, z - .05) * .12), front = ss(.05, .066, z) * (1 - ss(.15, .2, y));
+  return tmp.clone().lerp(c.pale, sat(Math.max(bib, sock * ss(.0, .03, z), front)));
+};
+const headColor = (c) => (x, y, z) => { // 額の「M」、ほおのしま、目のふち、白い口もと
   const a = Math.abs(x), top = ss(.026, .036, y) * ss(-.045, .0, z + y * .3), m = Math.max(stripe(a * 360 + 1.5 - y * 30, .3) * (1 - ss(.034, .042, a)), 0) * top;
   const cheek = stripe((y + a * .28) * 250 + 1.4, .35) * ss(.064, .07, a) * (1 - ss(.015, .025, y)), back = stripe(a * 230 + 1.5 + y * 20, .3) * (1 - ss(-.03, .0, z)) * ss(-.03, .0, y);
-  tmp.copy(ORANGE).lerp(DARK, sat(Math.max(m, cheek, back)) * .85);
-  const w = Math.max(ss(.004, .016, -.004 - y - a * .28 + (z - .03) * .35), (1 - ss(.005, .011, a + (y - .02) * .12)) * ss(.03, .045, z) * (1 - ss(.03, .042, y)), 1 - ss(.0, .008, Math.hypot(a - .0105, y + .023) - .015)) * ss(.0, .02, z); tmp.lerp(CREAM, sat(w));
-  const blush = Math.hypot((a - .052) / .0135, (y + .0235) / .0085); tmp.lerp(PINK, (1 - ss(.35, 1.1, blush)) * .6 * ss(.0, .02, z)); // ほおの赤み
-  const e = Math.hypot((a - EYE[0]) / .0225, (y - EYE[1]) / .0235), sh = ss(.03, .045, z); return tmp.clone().lerp(LINE, (1 - ss(.93, 1.04, e)) * sh * .8);
-}
-const earColor = (x, y, z) => tmp.copy(ORANGE).lerp(DARK, ss(.035, .06, y) * .7).lerp(PINK, 1 - ss(-.0005, .0015, earCone(x, y - .001, z, .026, .0095))).clone();
-let catGeo; // 造形は重いので一度だけ作って使い回す
-const catParts = () => catGeo ||= { body: sculpt(catBody, [-.135, -.012, -.17], [.135, .39, .155], .0064, bodyColor), head: sculpt(catHead, [-.088, -.062, -.084], [.088, .086, .096], .0037, headColor), ear: sculpt(catEar, [-.042, -.018, -.026], [.042, .07, .03], .0038, earColor) };
-
-export function makeCat(opt = {}) {
-  const group = new THREE.Group(), mat = magicMaterial({ fur: .25, ...opt }), parts = catParts(), bodyM = new THREE.Mesh(parts.body, mat);
-  // 頭
-  const head = new THREE.Group(); head.position.set(...HEAD); head.scale.setScalar(HEAD_SCALE); head.add(new THREE.Mesh(parts.head, mat));
-  const tuft = (x, l, r) => [new THREE.ConeGeometry(.0036, l, 5), '#fff3df', { p: [x, l * .42, .009], r: [.12, 0, r], s: [1, 1, .5] }];
-  head.add(new THREE.Mesh(merge([
-    [S(1), '#dd7a74', { p: [0, -.0115, .0725], s: [.0062, .0042, .0042] }], [S(1, 8, 6), '#dd7a74', { p: [0, -.0145, .0725], s: [.0026, .003, .003] }], // 鼻
-    [S(1, 8, 6), LINE.getStyle(), { p: [0, -.0195, .073], s: [.0008, .0034, .002] }], ...[-1, 1].map(s => [new THREE.TorusGeometry(.0062, .0009, 5, 14, 2.6), LINE.getStyle(), { p: [s * .0062, -.0215, .0738], r: [.1, s * .25, -2.87] }]), // 口
-  ]), mat));
-  const ears = [-1, 1].map(s => { const e = new THREE.Mesh(parts.ear, mat); e.add(new THREE.Mesh(merge([tuft(-s * .012, .034, s * -.12), tuft(-s * .005, .03, 0), tuft(-s * .017, .024, s * .1)]), mat)); e.position.set(s * .047, .05, -.004); e.rotation.set(-.06, s * .3, s * -.36); head.add(e); return e; });
-  // 目
-  const eyes = []; { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 72, 6, 64, 64, 64); g.addColorStop(0, '#f7e27a'); g.addColorStop(.55, '#8fbf4d'); g.addColorStop(.86, '#3d6b2c'); g.addColorStop(1, '#14170f'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); x.fillStyle = '#0b0a0a'; x.beginPath(); x.ellipse(64, 64, 40, 47, 0, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(47, 42, 15, 0, 7); x.fill(); x.globalAlpha = .7; x.beginPath(); x.arc(81, 86, 8, 0, 7); x.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const em = new THREE.MeshStandardMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .45, roughness: .1 }); const eg = new THREE.SphereGeometry(1, 18, 14, 0, Math.PI, 0, Math.PI), uv = eg.attributes.uv, p = eg.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) * .5 + .5, p.getY(i) * .5 + .5); for (const s of [-1, 1]) { const e = new THREE.Mesh(eg, em); e.position.set(s * EYE[0], EYE[1], EYE[2]); e.scale.set(.0205, .0225, .0155); e.rotation.set(-.04, s * .4, 0); head.add(e); eyes.push(e); } }
-  { const v = []; for (const s of [-1, 1]) for (let i = -1; i < 2; i++) v.push(s * .022, -.02 + i * .004, .07, s * .105, -.016 + i * .017, .055); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); head.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#fff8ea', transparent: true, opacity: .75 }))); }
+  tmp.copy(c.base).lerp(c.dark, sat(Math.max(m, cheek, back)) * .85 * c.str);
+  if (c.patch) { const top = ss(-.006, .006, y - .004 + Math.sin(x * 70) * .006); tmp.lerp(c.patch[0], ss(.006, .012, x + Math.sin(y * 60) * .006) * top).lerp(c.patch[1], ss(.01, .016, -x + Math.sin(y * 70) * .005) * top); } // 左右唔同色
+  if (c.point) tmp.lerp(c.dark, (1 - ss(.55, 1.15, Math.hypot(x / .058, (y + .006) / .052))) * ss(-.0, .04, z) * .95); // 深色面
+  const w = c.point ? 0 : Math.max(ss(.004, .016, -.004 - y - a * .28 + (z - .03) * .35), (1 - ss(.005, .011, a + (y - .02) * .12)) * ss(.03, .045, z) * (1 - ss(.03, .042, y)), 1 - ss(.0, .008, Math.hypot(a - .0105, y + .023) - .015)) * ss(.0, .02, z); tmp.lerp(c.pale, sat(w));
+  const blush = Math.hypot((a - .052) / .0135, (y + .0235) / .0085); tmp.lerp(PINK, (1 - ss(.35, 1.1, blush)) * (c.point ? 0 : .6) * ss(.0, .02, z)); // ほおの赤み
+  const e = Math.hypot((a - EYE[0]) / .0225, (y - EYE[1]) / .0235), sh = ss(.03, .045, z); return tmp.clone().lerp(c.line, (1 - ss(.93, 1.04, e)) * sh * .8);
+};
+const earColor = (c, side) => (x, y, z) => tmp.copy(c.patch ? c.patch[side > 0 ? 0 : 1] : c.base).lerp(c.dark, c.point ? .95 : c.patch ? 0 : ss(.035, .06, y) * .7).lerp(PINK, 1 - ss(-.0005, .0015, earCone(x, y - .001, z, .026, .0095))).clone();
+let shape; const coats = {}; // 造形は重いので一度だけ作り、毛色だけ塗りかえて使い回す
+const paint = (g, f) => { const p = g.attributes.position, a = new Float32Array(p.count * 3), o = new THREE.BufferGeometry(); for (let i = 0; i < p.count; i++) f(p.getX(i), p.getY(i), p.getZ(i), i).toArray(a, i * 3); o.setAttribute('position', p); o.setAttribute('normal', g.attributes.normal); o.setAttribute('color', new THREE.BufferAttribute(a, 3)); o.setIndex(g.index); return o; };
+function catShape() {
   // しっぽ：体に沿って巻き、先へ行くほど細くする
-  const tail = new THREE.Group(); tail.position.set(0, .035, -.14); const curve = new THREE.CatmullRomCurve3([[0, 0, .03], [.03, -.006, -.045], [.1, -.012, -.055], [.155, -.012, .005], [.17, -.01, .09], [.15, .0, .165], [.122, .022, .2]].map(p => new THREE.Vector3(...p))), tg = new THREE.TubeGeometry(curve, 56, .022, 14);
-  { const p = tg.attributes.position, n = new Float32Array(p.count * 3), N = 15, o = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { const t = Math.floor(i / N) / 56, k = (.86 + .2 * Math.sin(t * Math.PI)) * Math.sqrt(sat((1.004 - t) / .07)); curve.getPointAt(t, o); p.setXYZ(i, mix(o.x, p.getX(i), k), mix(o.y, p.getY(i), k), mix(o.z, p.getZ(i), k)); tmp.copy(ORANGE).lerp(DARK, stripe(t * 52, .1) * .85).lerp(CREAM, ss(.86, .9, t)); n[i * 3] = tmp.r; n[i * 3 + 1] = tmp.g; n[i * 3 + 2] = tmp.b; } tg.setAttribute('color', new THREE.BufferAttribute(n, 3)); } tail.add(new THREE.Mesh(tg, mat));
+  const curve = new THREE.CatmullRomCurve3([[0, 0, .03], [.03, -.006, -.045], [.1, -.012, -.055], [.155, -.012, .005], [.17, -.01, .09], [.15, .0, .165], [.122, .022, .2]].map(p => new THREE.Vector3(...p))), tail = new THREE.TubeGeometry(curve, 56, .022, 14), p = tail.attributes.position, o = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { const t = Math.floor(i / 15) / 56, k = (.86 + .2 * Math.sin(t * Math.PI)) * Math.sqrt(sat((1.004 - t) / .07)); curve.getPointAt(t, o); p.setXYZ(i, mix(o.x, p.getX(i), k), mix(o.y, p.getY(i), k), mix(o.z, p.getZ(i), k)); }
+  return { body: sculpt(catBody, [-.135, -.012, -.17], [.135, .39, .155], .0064, '#ffffff'), head: sculpt(catHead, [-.088, -.062, -.084], [.088, .086, .096], .0037, '#ffffff'), ear: sculpt(catEar, [-.042, -.018, -.026], [.042, .07, .03], .0038, '#ffffff'), tail };
+}
+const tailColor = (c) => (x, y, z, i) => { const t = Math.floor(i / 15) / 56; tmp.copy(c.base).lerp(c.dark, c.point ? ss(.0, .3, t) * .95 : stripe(t * 52, .1) * .85 * c.str); if (c.patch) tmp.lerp(c.patch[0], ss(.08, .12, t)).lerp(c.patch[1], ss(.5, .54, t)); else if (!c.point) tmp.lerp(c.pale, ss(.86, .9, t)); return tmp; };
+function eyeTex([a, b, e]) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 72, 6, 64, 64, 64); g.addColorStop(0, a); g.addColorStop(.55, b); g.addColorStop(.86, e); g.addColorStop(1, '#14170f'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); x.fillStyle = '#0b0a0a'; x.beginPath(); x.ellipse(64, 64, 40, 47, 0, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(47, 42, 15, 0, 7); x.fill(); x.globalAlpha = .7; x.beginPath(); x.arc(81, 86, 8, 0, 7); x.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+function catParts(k) {
+  if (coats[k]) return coats[k]; const c = COATS[k], g = shape ||= catShape(), line = c.line.getStyle(), tuft = (x, l, r) => [new THREE.ConeGeometry(.0036, l, 5), c.point ? '#c9b49c' : '#fff3df', { p: [x, l * .42, .009], r: [.12, 0, r], s: [1, 1, .5] }];
+  return coats[k] = {
+    body: paint(g.body, bodyColor(c)), head: paint(g.head, headColor(c)), ears: [-1, 1].map(s => paint(g.ear, earColor(c, s))), tail: paint(g.tail, tailColor(c)), eye: eyeTex(c.eye), tufts: [-1, 1].map(s => merge([tuft(-s * .012, .034, s * -.12), tuft(-s * .005, .03, 0), tuft(-s * .017, .024, s * .1)])),
+    nose: merge([
+      [S(1), c.nose, { p: [0, -.0115, .0725], s: [.0062, .0042, .0042] }], [S(1, 8, 6), c.nose, { p: [0, -.0145, .0725], s: [.0026, .003, .003] }], // 鼻
+      [S(1, 8, 6), line, { p: [0, -.0195, .073], s: [.0008, .0034, .002] }], ...[-1, 1].map(s => [new THREE.TorusGeometry(.0062, .0009, 5, 14, 2.6), line, { p: [s * .0062, -.0215, .0738], r: [.1, s * .25, -2.87] }]), // 口
+    ]),
+  };
+}
+
+export function makeCat(opt = {}, kind = CATS[0]) {
+  const group = new THREE.Group(), mat = magicMaterial({ fur: .25, ...opt }); let parts = catParts(kind); const bodyM = new THREE.Mesh(parts.body, mat);
+  // 頭
+  const head = new THREE.Group(); head.position.set(...HEAD); head.scale.setScalar(HEAD_SCALE); const headM = new THREE.Mesh(parts.head, mat), noseM = new THREE.Mesh(parts.nose, mat); head.add(headM, noseM);
+  const tufts = [], ears = [-1, 1].map((s, i) => { const e = new THREE.Mesh(parts.ears[i], mat); e.add(tufts[i] = new THREE.Mesh(parts.tufts[i], mat)); e.position.set(s * .047, .05, -.004); e.rotation.set(-.06, s * .3, s * -.36); head.add(e); return e; });
+  // 目
+  const eyes = [], em = new THREE.MeshStandardMaterial({ map: parts.eye, emissive: '#ffffff', emissiveMap: parts.eye, emissiveIntensity: .45, roughness: .1 }); { const eg = new THREE.SphereGeometry(1, 18, 14, 0, Math.PI, 0, Math.PI), uv = eg.attributes.uv, p = eg.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) * .5 + .5, p.getY(i) * .5 + .5); for (const s of [-1, 1]) { const e = new THREE.Mesh(eg, em); e.position.set(s * EYE[0], EYE[1], EYE[2]); e.scale.set(.0205, .0225, .0155); e.rotation.set(-.04, s * .4, 0); head.add(e); eyes.push(e); } }
+  { const v = []; for (const s of [-1, 1]) for (let i = -1; i < 2; i++) v.push(s * .022, -.02 + i * .004, .07, s * .105, -.016 + i * .017, .055); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); head.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#fff8ea', transparent: true, opacity: .75 }))); }
+  const tail = new THREE.Group(), tailM = new THREE.Mesh(parts.tail, mat); tail.position.set(0, .035, -.14); tail.add(tailM);
   group.add(bodyM, head, tail); group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  const sample = () => { head.updateMatrix(); return [parts.body.clone(), parts.head.clone().applyMatrix4(head.matrix), ...ears.map(e => { e.updateMatrix(); return parts.ear.clone().applyMatrix4(e.matrix).applyMatrix4(head.matrix); })]; };
+  const sample = () => { head.updateMatrix(); return [parts.body.clone(), parts.head.clone().applyMatrix4(head.matrix), ...ears.map((e, i) => { e.updateMatrix(); return parts.ears[i].clone().applyMatrix4(e.matrix).applyMatrix4(head.matrix); })]; };
   let blink = 2, flick = 3, side = 0;
-  return { group, head, tail, mat, sample, update(t, dt) {
+  return { group, head, tail, mat, sample, coat(k) { parts = catParts(k); bodyM.geometry = parts.body; headM.geometry = parts.head; noseM.geometry = parts.nose; tailM.geometry = parts.tail; ears.forEach((e, i) => { e.geometry = parts.ears[i]; tufts[i].geometry = parts.tufts[i]; }); em.map = em.emissiveMap = parts.eye; }, update(t, dt) {
     tail.rotation.y = Math.sin(t * 1.5) * .12; tail.rotation.x = Math.sin(t * 2.1) * .03; head.rotation.z = Math.sin(t * .7) * .06; bodyM.scale.y = 1 + Math.sin(t * 2.4) * .008;
     blink -= dt; const b = blink < .14 ? .12 : 1; if (blink < 0) blink = 2 + Math.random() * 3; for (const e of eyes) e.scale.y = .0225 * b;
     flick -= dt; if (flick < 0) { flick = 2.5 + Math.random() * 4; side = Math.random() < .5 ? 0 : 1; } ears.forEach((e, i) => { const s = i ? 1 : -1, q = i === side && flick < .3 ? Math.sin(flick / .3 * Math.PI * 4) * .2 : 0; e.rotation.z = s * -.36 + q; }); // ときどき耳をぴくっと動かす
@@ -129,87 +153,8 @@ export function makeCat(opt = {}) {
 
 // 第一視角嘅兩隻前腳
 export function makePaws() {
-  const g = new THREE.Group(), arr = [], toe = [[-.0185, -.024], [-.0068, -.034], [.0068, -.034], [.0185, -.024]];
-  for (const s of [-1, 1]) { const m = new THREE.Mesh(merge([[new THREE.CapsuleGeometry(.019, .2, 6, 14), (x, y, z) => fur()(x, z * 1.3, y), { r: [1.32, 0, 0], p: [0, .024, .115] }], [S(1), '#f3e2c8', { p: [0, .006, -.004], s: [.0265, .018, .03] }], ...toe.map(([x, z]) => [S(1), '#fffaf0', { p: [x, .0015, z], s: [.0072, .0115, .0135] }])]), new THREE.MeshLambertMaterial({ vertexColors: true })); m.userData.s = s; g.add(m); arr.push(m); }
-  return { group: g, spread: .05, update(phase, k) { for (const m of arr) { const s = m.userData.s, f = phase + (s > 0 ? Math.PI : 0); m.position.set(s * this.spread, -.272 + Math.max(0, Math.cos(f)) * .032 * k, -.37 - Math.sin(f) * .06 * k); m.rotation.x = Math.max(0, Math.cos(f)) * .45 * k; } } };
-}
-
-// ───── 開場：カメラに背を向けて月を見上げる、仕事帰りの会社員（正面 = +z）─────
-function jacket(x, y, z) {
-  const a = Math.abs(x), b = z + ss(1.2, 1.5, y) * -.018 + .012; // 少し猫背
-  let d = smin(ell(x, y - 1.25, b, .162, .22, .108), ell(x, y - .84, z, .172, .27, .128), .12); d = smin(d, cap(a, y, b, [.03, 1.445, 0], [.165, 1.4, 0], .05, .05), .06); d = smin(d, ell(x, y - 1.44, z + .012, .085, .055, .078), .04);
-  let arm = smin(cap(a, y, z, [.188, 1.385, -.002], [.232, 1.12, -.022], .054, .046), cap(a, y, z, [.232, 1.12, -.022], [.25, .85, .035], .046, .037), .03); arm = smax(arm, .865 - y - (z - .03) * .2, .006);
-  d = smax(d, .725 - y, .008); d = smax(d, -(Math.max(Math.abs(x) - .004 - (.88 - y) * .05, z + .02, y - .88)), .006); return smin(d, arm, .028); // すそ、背中の切れ込み（ベント）
-}
-const jacketFold = (x, y, z) => { const a = Math.abs(x), el = Math.exp(-(((y - 1.12) / .07) ** 2)) * ss(.17, .2, a), wa = Math.exp(-(((y - 1.06) / .09) ** 2)) * (1 - ss(.13, .18, a)), sh = Math.exp(-(((y - 1.3) / .07) ** 2)) * ss(.08, .16, a); return .0045 * el * Math.sin(y * 150 + z * 60) + .003 * wa * Math.sin(y * 85 + a * 45) + .003 * sh * Math.sin((y - a) * 95) - .0035 * Math.exp(-((x / .004) ** 2)) * (z < 0 ? 1 : 0); };
-// 片足に重心をかけ、もう片方のひざを軽く曲げる
-const LEGS = [[[-.083, .84, 0], [-.092, .47, .004], [-.098, .05, -.012]], [[.083, .84, 0], [.108, .475, .045], [.125, .05, .01]]];
-function trousers(x, y, z) { let d = ell(x, y - .87, z, .145, .12, .108); for (const [h, k, f] of LEGS) d = smin(d, smin(cap(x, y, z, h, k, .088, .066), cap(x, y, z, k, f, .066, .058), .03), .025); return smax(d, .048 - y + z * .12, .006); }
-const trouserFold = (x, y, z) => .004 * Math.exp(-(((y - .13) / .07) ** 2)) * Math.sin(y * 120 + z * 40 + x * 30) + .0035 * Math.exp(-(((y - .47) / .06) ** 2)) * Math.sin(y * 130 + z * 50) + .003 * Math.exp(-(((y - .76) / .05) ** 2)) * Math.sin((y + Math.abs(x)) * 110);
-function shoe(x, y, z) { const d = smin(smin(ell(x, y - .036, z - .085, .046, .036, .078), ell(x, y - .045, z + .028, .039, .048, .056), .05), cap(x, y, z, [0, .036, -.03], [0, .032, .1], .037, .038), .03); return smax(d, -y, .003); }
-function headSkin(x, y, z) { const a = Math.abs(x); let d = smin(ell(x, y - 1.635, z - .022, .076, .102, .092), ell(x, y - 1.578, z - .046, .05, .05, .055), .04); d = smin(d, cap(x, y, z, [0, 1.475, -.004], [0, 1.57, .012], .046, .048), .03); d = smin(d, cap(x, y, z, [0, 1.645, .108], [0, 1.612, .126], .008, .012), .012); return smin(d, smax(ell(a - .081, y - 1.625, z - .012, .012, .031, .02), -ell(a - .092, y - 1.63, z - .02, .008, .018, .01), .004), .006); }
-const TUFTS = [[.004, 1.728, -.05, .026, 1.748, -.082], [.03, 1.68, -.07, .052, 1.655, -.1], [-.03, 1.67, -.07, -.05, 1.64, -.098], [-.03, 1.6, -.065, -.034, 1.563, -.074], [.005, 1.595, -.07, .006, 1.555, -.078], [.036, 1.6, -.062, .042, 1.565, -.068]];
-function hairCap(x, y, z) { const a = Math.abs(x); let d = smin(ell(x, y - 1.668, z - .008, .087, .09, .1), ell(x, y - 1.612, z + .03, .07, .062, .052), .04); d = smax(d, -ell(x, y - 1.6, z - .13, .2, .1, .085), .012); d = smax(d, -ell(a - .088, y - 1.612, z - .018, .022, .04, .028), .008); for (const t of TUFTS) d = smin(d, cap(x, y, z, t.slice(0, 3), t.slice(3), .026, .005), .03); return d; } // もみあげ、耳まわり、寝ぐせ
-const strands = (x, y, z) => { const w = Math.atan2(x, -z + .02); return .0016 * Math.sin(w * 24 + Math.sin(y * 45) * 1.4) + .0007 * Math.sin(w * 57 + y * 40); };
-function hand(x, y, z, grip) { // 手首が原点、指は -y へ
-  let d = smin(ell(x, y + .045, z, .017, .042, .036), cap(x, y, z, [0, .03, 0], [0, -.02, 0], .024, .023), .02);
-  for (let i = 0; i < 4; i++) { const q = -.026 + i * .0175, l = [.058, .068, .064, .048][3 - i], m = grip ? [-.016, -.1, q] : [-.004, -.078 - l * .42, q * .95]; d = smin(d, cap(x, y, z, [0, -.075, q], m, .0098, .009), .006); d = smin(d, cap(x, y, z, m, grip ? [-.036, -.082, q] : [-.016, -.08 - l * .95, q * .9], .009, .0075), .004); }
-  return smin(d, cap(x, y, z, [-.004, -.03, .03], grip ? [-.03, -.08, .03] : [-.014, -.075, .046], .0125, .009), .01);
-}
-
-const onto = (f, x, y) => { let z = .2; while (z > 0 && f(x, y, z) > 0) z -= .001; return z; }; // 正面から見た表面の奥行き
-function panel(f, y0, y1, xc, w, off) { // 服の表面に沿わせた布（えり元、ネクタイ、合わせ目）。xc(t) = 中心、w(t) = 幅
-  const g = new THREE.PlaneGeometry(1, 1, 6, 18), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = p.getY(i) + .5, y = mix(y0, y1, t), x = xc(t) + p.getX(i) * w(t); p.setXYZ(i, x, y, onto(f, x, y) + off); } g.computeVertexNormals(); return g;
-}
-function face(lip) { // 目、まゆ、口：顔の表面の位置を調べて貼りつける
-  const at = (x, y) => onto(headSkin, x, y), E = (x, y, r, c, o = 0) => [new THREE.SphereGeometry(1, 14, 10), c, { p: [x, y, at(x, y) + o], s: r }], my = 1.581;
-  return [...[-1, 1].flatMap(s => [E(s * .031, 1.641, [.0088, .0128, .005], '#2a1a16'), E(s * .031 + .003, 1.646, [.0028, .0036, .002], '#ffffff', .0045), [new THREE.CapsuleGeometry(.0024, .017, 3, 8), '#33221c', { p: [s * .033, 1.6685, at(.033, 1.6685) + .0005], r: [0, s * .35, Math.PI / 2 - s * .12] }], [new THREE.SphereGeometry(1, 12, 8), '#eba78d', { p: [s * .044, 1.605, at(.044, 1.605) - .0006], r: [0, s * .62, 0], s: [.0105, .0062, .0016] }]]), [new THREE.TorusGeometry(.0155, .0024, 6, 16, 1.9), lip, { p: [0, my + .011, at(0, my) + .0005], r: [.12, 0, -Math.PI / 2 - .95] }]];
-}
-// ───── 女性：長い髪、ジャケット、ひざ丈スカート（正面 = +z）─────
-function blazer(x, y, z) {
-  const a = Math.abs(x), b = z + ss(1.2, 1.5, y) * -.014 + .01; let d = smin(ell(x, y - 1.27, b, .138, .2, .098), ell(x, y - .9, z, .148, .2, .118), .1); d = smin(d, cap(a, y, b, [.03, 1.44, 0], [.142, 1.395, 0], .045, .043), .05); d = smin(d, ell(a - .055, y - 1.265, z - .06, .06, .062, .05), .04); d = smin(d, ell(x, y - 1.44, z + .012, .078, .05, .07), .04);
-  let arm = smin(cap(a, y, z, [.168, 1.375, -.002], [.22, 1.12, -.02], .045, .038), cap(a, y, z, [.22, 1.12, -.02], [.25, .85, .035], .038, .031), .03); arm = smax(arm, .865 - y - (z - .03) * .2, .006); d = smax(d, .83 - y, .008); return smin(d, arm, .024);
-}
-const skirtR = (y) => mix(.182, .15, ss(.48, 1, y));
-const skirt = (x, y, z) => { const r = skirtR(y); return smax(smax((Math.hypot(x, z / .78) - r) * .85, y - 1.0, .01), .475 - y, .006); };
-const skirtFold = (x, y, z) => .0042 * Math.sin(Math.atan2(x, z) * 15) * (1 - ss(.55, .9, y));
-const STANCE = [[[-.066, .6, 0], [-.07, .47, .006], [-.066, .075, -.02]], [[.066, .6, .01], [.078, .47, .03], [.084, .075, .012]]];
-function bareLegs(x, y, z) { let d = 9; for (const [h, k, f] of STANCE) d = Math.min(d, smin(smin(cap(x, y, z, h, k, .06, .046), cap(x, y, z, k, f, .046, .027), .03), ell(x - k[0], y - .34, z - mix(k[2], f[2], .35) + .016, .038, .1, .042), .04)); return d; }
-function pump(x, y, z) { let d = smin(ell(x, y - .032, z - .075, .036, .026, .062), ell(x, y - .058, z + .03, .029, .032, .042), .05); d = smax(d, -ell(x, y - .085, z - .012, .024, .034, .062), .006); return smax(Math.min(d, cap(x, y, z, [0, .05, -.048], [0, .0, -.05], .014, .0095)), -y, .003); }
-function longHair(x, y, z) {
-  const a = Math.abs(x); let d = smin(ell(x, y - 1.668, z - .006, .09, .092, .106), ell(x, y - 1.6, z + .035, .082, .09, .062), .05); d = smin(d, cap(x * .6, y, z * 1.05, [0, 1.6, -.045], [0, 1.315, -.085], .05, .05) , .05); // 頭、背中へ流れる髪
-  d = smin(d, cap(a, y, z, [.078, 1.65, .03], [.087, 1.43, .035], .021, .011), .03); d = smax(d, -ell(x, y - 1.585, z - .13, .07, .098, .1), .014); d = smax(d, -ell(x, y - 1.47, z - .05, .062, .07, .09), .02); // 横の髪、顔まわり
-  return smin(d, cap(x, y, z, [.02, 1.728, .085], [-.052, 1.688, .1], .016, .01), .02); // 前髪
-}
-const humans = {}; // 一度作った形は使い回す
-export function makeHuman(who = 'm') { return humans[who] ||= breathe(who === 'f' ? woman() : man()); }
-function woman() {
-  const wine = '#8f3348', skin = '#eabd98', stocking = '#c08a70', bagC = '#c98a4b', edge = '#7d4d24', cloth = (c, k = 1) => (x, y, z) => tmp.set(c).multiplyScalar(k + .05 * Math.sin(x * 420) * Math.sin(y * 60)).clone(), hx = .25, hy = .868, bx = hx - .01;
-  const g = merge([
-    [sculpt(blazer, [-.31, .8, -.16], [.31, 1.52, .16], .0155, cloth(wine), jacketFold), null], [sculpt(skirt, [-.2, .45, -.16], [.2, 1.02, .16], .0165, cloth('#2d2c40'), skirtFold), null], [sculpt(bareLegs, [-.14, .04, -.09], [.15, .68, .1], .0115, stocking), null],
-    ...STANCE.map(([, , f], i) => [sculpt(pump, [-.05, -.012, -.085], [.05, .11, .15], .0085, '#5b1f2c'), null, { p: [f[0], 0, f[2]], r: [0, i ? .22 : -.08, 0] }]),
-    [sculpt(headSkin, [-.105, 1.4, -.1], [.105, 1.76, .155], .0095, skin), null], [sculpt(longHair, [-.135, 1.23, -.17], [.135, 1.8, .14], .0098, (x, y) => tmp.set('#2c1812').lerp(C('#6e4129'), ss(1.3, 1.78, y) * .7).clone(), strands), null], ...face('#c8505a'),
-    ...[-1, 1].map(s => [sculpt((x, y, z) => hand(x * s, y, z, s > 0), [-.06, -.16, -.055], [.06, .045, .07], .0068, skin), null, { p: [s * hx, hy, .035], s: [.9, .94, .9] }]),
-    // ブラウスのえり、そで口、ボタン、小ぶりのバッグ
-    [new THREE.CylinderGeometry(.055, .082, .07, 24, 1, true), '#fff4e2', { p: [0, 1.478, -.004], r: [.2, 0, 0] }], [panel(blazer, 1.27, 1.475, () => 0, t => .002 + t * .098, .003), '#fff4e2'], ...[-1, 1].map(s => [panel(blazer, 1.25, 1.472, t => s * (.004 + t * .062), t => .012 + .03 * Math.sin(Math.min(1, t * 1.15) * Math.PI * .8), .006), '#782838']), [panel(blazer, .84, 1.25, () => .004, () => .0035, .002), '#5f1e2c'], ...[-1, 1].map(s => [new THREE.CylinderGeometry(.029, .029, .028, 16), '#fff4e2', { p: [s * hx, .855, .034], r: [-.2, 0, 0] }]), ...[1.08, 1.0].map(y => [new THREE.SphereGeometry(.0075, 8, 6), '#e6c27a', { p: [-.014, y, onto(blazer, -.014, y) + .003] }]),
-    [new RoundedBoxGeometry(.085, .18, .26, 3, .022), bagC, { p: [bx, .615, .035] }], [new RoundedBoxGeometry(.092, .075, .266, 3, .018), edge, { p: [bx, .672, .035] }], [new THREE.BoxGeometry(.1, .024, .03), '#e6c27a', { p: [bx, .64, .035] }], [new THREE.TorusGeometry(.066, .0072, 8, 20, Math.PI), edge, { p: [bx, .706, .035], r: [0, Math.PI / 2, 0] }],
-  ]); return g.scale(.95, .95, .95);
-}
-function man() {
-  const suit = '#2b3350', skin = '#e3b08a', tan = '#6a3f25', edge = '#3f2415', cloth = (k) => (x, y, z) => tmp.set(suit).multiplyScalar(k + .05 * Math.sin(x * 420) * Math.sin(y * 60)).clone(), B = (w, h, d) => new THREE.BoxGeometry(w, h, d), bag = new RoundedBoxGeometry(.095, .27, .39, 3, .018), hx = .25, hy = .868;
-  const g = merge([
-    [sculpt(jacket, [-.32, .69, -.17], [.32, 1.53, .17], .0165, cloth(1), jacketFold), null], [sculpt(trousers, [-.2, .02, -.15], [.22, 1.0, .16], .0175, cloth(.72), trouserFold), null],
-    ...LEGS.map(([, , f], i) => [sculpt(shoe, [-.065, -.012, -.105], [.065, .115, .19], .0105, (x, y) => tmp.set(y < .018 ? '#0d0908' : '#2a1913').clone()), null, { p: [f[0], 0, f[2]], r: [0, i ? .3 : -.1, 0] }]),
-    [sculpt(headSkin, [-.105, 1.4, -.1], [.105, 1.76, .155], .0095, skin), null], [sculpt(hairCap, [-.125, 1.53, -.135], [.125, 1.8, .13], .0092, (x, y) => tmp.set('#1b1614').lerp(C('#3d2c22'), ss(1.6, 1.78, y) * .5).clone(), strands), null],
-    ...face('#b4655a'), ...[-1, 1].map(s => [sculpt((x, y, z) => hand(x * s, y, z, s > 0), [-.06, -.16, -.055], [.06, .045, .07], .0068, skin), null, { p: [s * hx, hy, .035] }]),
-    // ワイシャツと上着のえり、そで口
-    [new THREE.CylinderGeometry(.06, .082, .09, 24, 1, true), '#f2eee4', { p: [0, 1.483, -.008], r: [.16, 0, 0] }], [new THREE.CylinderGeometry(.068, .098, .075, 28, 1, true, .6, Math.PI * 2 - 1.2), '#27304c', { p: [0, 1.472, -.012], r: [.16, 0, 0] }], [new THREE.TorusGeometry(.0655, .0042, 6, 28, Math.PI * 2 - 1.2), '#27304c', { p: [0, 1.509, -.006], r: [Math.PI / 2 + .16, 0, Math.PI / 2 + .6] }], ...[-1, 1].map(s => [new THREE.CylinderGeometry(.0335, .0335, .03, 16), '#f2eee4', { p: [s * hx, .853, .034], r: [-.2, 0, 0] }]),
-    // 胸もとのシャツ、ネクタイ、下えり、合わせ目、ボタン
-    [panel(jacket, 1.2, 1.475, () => 0, t => .002 + t * .112, .003), '#f2eee4'], [panel(jacket, 1.205, 1.455, () => 0, t => .006 + .03 * (1 - t) * ss(0, .12, t) + .012, .0065), '#a3402f'], [panel(jacket, 1.45, 1.478, () => 0, () => .026, .009), '#8c3426'], ...[-1, 1].map(s => [panel(jacket, 1.17, 1.472, t => s * (.004 + t * .07), t => .012 + .036 * Math.sin(Math.min(1, t * 1.15) * Math.PI * .8), .008), '#232a44']), [panel(jacket, .75, 1.17, () => .004, () => .004, .002), '#161b2e'], ...[1.12, 1.02].map(y => [new THREE.SphereGeometry(.0085, 8, 6), '#11141f', { p: [-.016, y, onto(jacket, -.016, y) + .003] }]),
-    // 通勤かばん
-    [bag, tan, { p: [hx - .02, .6, .035] }], [B(.1, .012, .395), edge, { p: [hx - .02, .665, .035] }], ...[-1, 1].flatMap(s => [[B(.102, .2, .028), edge, { p: [hx - .02, .635, .035 + s * .115] }], [B(.108, .03, .034), '#c9a45c', { p: [hx - .02, .655, .035 + s * .115] }], [new THREE.CylinderGeometry(.007, .007, .05, 8), edge, { p: [hx - .02, .752, .035 + s * .062] }]]), [new THREE.CapsuleGeometry(.0095, .115, 4, 10), edge, { p: [hx - .02, .778, .035], r: [Math.PI / 2, 0, 0] }],
-  ]); return g;
-}
-function breathe(g) {
-  const p = g.attributes.position, b = new Float32Array(p.count); for (let i = 0; i < p.count; i++) { const y = p.getY(i); b[i] = Math.abs(p.getX(i)) < .19 ? ss(1.02, 1.25, y) * (1 - ss(1.38, 1.46, y)) : 0; } g.setAttribute('aBreath', new THREE.BufferAttribute(b, 1)); return g; // 呼吸で胸と背中だけがわずかに動く
+  const g = new THREE.Group(), arr = [], toe = [[-.0185, -.024], [-.0068, -.034], [.0068, -.034], [.0185, -.024]], made = {}, mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const build = (k) => made[k] ||= COATS[k].arm.map(hue => { const c = COATS[k]; return merge([[new THREE.CapsuleGeometry(.019, .2, 6, 14), (x, y, z) => { const q = fur(c, hue)(x, z * 1.3, y); return c.point ? q.lerp(c.base, ss(.035, .12, z)) : q; }, { r: [1.32, 0, 0], p: [0, .024, .115] }], [S(1), c.point ? '#453a38' : '#f3e2c8', { p: [0, .006, -.004], s: [.0265, .018, .03] }], ...toe.map(([x, z]) => [S(1), c.toe, { p: [x, .0015, z], s: [.0072, .0115, .0135] }])]); });
+  for (const s of [-1, 1]) { const m = new THREE.Mesh(build(CATS[0])[s < 0 ? 0 : 1], mat); m.userData.s = s; g.add(m); arr.push(m); }
+  return { group: g, spread: .05, coat(k) { build(k).forEach((q, i) => { arr[i].geometry = q; }); }, update(phase, k) { for (const m of arr) { const s = m.userData.s, f = phase + (s > 0 ? Math.PI : 0); m.position.set(s * this.spread, -.272 + Math.max(0, Math.cos(f)) * .032 * k, -.37 - Math.sin(f) * .06 * k); m.rotation.x = Math.max(0, Math.cos(f)) * .45 * k; } } };
 }
