@@ -15,14 +15,14 @@ export function merge(parts) {
   }));
 }
 // ───── 距離関数（SDF）による造形：部品どうしを滑らかに融合してからメッシュ化する ─────
-const mix = (a, b, t) => a + (b - a) * t, sat = (v) => Math.max(0, Math.min(1, v)), ss = (a, b, v) => { const t = sat((v - a) / (b - a)); return t * t * (3 - 2 * t); };
-const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; }; // 滑らかな和
-const smax = (a, b, k) => -smin(-a, -b, k);
-const ell = (x, y, z, rx, ry, rz) => { const a = Math.hypot(x / rx, y / ry, z / rz), b = Math.hypot(x / rx / rx, y / ry / ry, z / rz / rz); return b < 1e-6 ? -Math.min(rx, ry, rz) : a * (a - 1) / b; }; // 楕円体
-const cap = (x, y, z, a, b, r0, r1) => { const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], t = sat(((x - a[0]) * dx + (y - a[1]) * dy + (z - a[2]) * dz) / (dx * dx + dy * dy + dz * dz)); return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t, z - a[2] - dz * t) - mix(r0, r1, t); }; // 先細りカプセル
+export const mix = (a, b, t) => a + (b - a) * t, sat = (v) => Math.max(0, Math.min(1, v)), ss = (a, b, v) => { const t = sat((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+export const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; }; // 滑らかな和
+export const smax = (a, b, k) => -smin(-a, -b, k);
+export const ell = (x, y, z, rx, ry, rz) => { const a = Math.hypot(x / rx, y / ry, z / rz), b = Math.hypot(x / rx / rx, y / ry / ry, z / rz / rz); return b < 1e-6 ? -Math.min(rx, ry, rz) : a * (a - 1) / b; }; // 楕円体
+export const cap = (x, y, z, a, b, r0, r1) => { const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], t = sat(((x - a[0]) * dx + (y - a[1]) * dy + (z - a[2]) * dz) / (dx * dx + dy * dy + dz * dz)); return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t, z - a[2] - dz * t) - mix(r0, r1, t); }; // 先細りカプセル
 
 // f = 距離関数、lo〜hi = 範囲、h = 格子の細かさ、color = 色コードか (x,y,z)=>Color、bump = 法線だけに効く細かい凹凸
-function sculpt(f, lo, hi, h, color, bump) {
+export function sculpt(f, lo, hi, h, color, bump) {
   const n = [0, 1, 2].map(i => Math.ceil((hi[i] - lo[i]) / h) + 1), [nx, ny, nz] = n, sx = 1, sy = nx, sz = nx * ny, v = new Float32Array(nx * ny * nz), Q = 4, R = h * Q * 1.5;
   // 表面から遠いブロックは中心の値で埋めて計算を省く
   for (let k = 0; k < nz; k += Q) for (let j = 0; j < ny; j += Q) for (let i = 0; i < nx; i += Q) {

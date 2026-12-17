@@ -15,6 +15,8 @@ export class Sound {
   paw() { this.hiss('bandpass', 900, 1.2, .035, .035); }
   bell(v) { for (const k of [0, .13]) { this.tone('sine', 2380, 2370, .5, .11 * v, k); this.tone('sine', 3560, 3550, .35, .06 * v, k); } }
   hit() { this.tone('sine', 190, 55, .22, .6); this.hiss('lowpass', 900, .7, .1, .5); }
+  bark(v) { for (const k of [0, .15]) { this.tone('sawtooth', 520, 210, .09, .2 * v, k); this.tone('square', 300, 150, .08, .1 * v, k); this.hiss('bandpass', 1100, 1, .07, .35 * v, k); } }
+  pant(v) { for (let i = 0; i < 4; i++) this.hiss('bandpass', i % 2 ? 1500 : 1000, .9, .12, .07 * v, i * .2, .05); }
   jump() { this.tone('sine', 260, 520, .16, .12); this.hiss('bandpass', 900, .8, .16, .12, 0, .04); }
   land() { this.tone('sine', 150, 80, .07, .2); this.hiss('lowpass', 700, .8, .06, .2); }
   eat() { for (const k of [0, .11, .2]) { this.hiss('bandpass', 2600 - k * 2500, 1.1, .05, .3, k); this.tone('square', 210, 120, .035, .05, k); } this.tone('triangle', 660, 990, .16, .13, .3); this.tone('triangle', 990, 1320, .22, .11, .4); }

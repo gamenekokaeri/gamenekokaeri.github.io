@@ -11,6 +11,7 @@ import { makeIntro, INTRO_LEN } from './intro.js';
 import { Controls } from './controls.js';
 import { Sound } from './audio.js';
 import { Fish } from './fish.js';
+import { Dogs } from './dog.js';
 
 const $ = (id) => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const SUN = new THREE.Vector3(-.74, .62, .36).normalize();
@@ -20,7 +21,7 @@ const PAW = '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="6" ry="4.8"/>
 const G = { state: 'title', level: 'normal', start: CFG.start, t: 0, time: 0, play: 0, hits: 0, fish: 0, meow: 0, wave: 9, hp: 0, inv: 0, hurt: 0, peeks: 0, held: 0, phase: 0, shake: 0, toastT: 0, hintT: 0, stepped: 0 };
 const cat = { x: CFG.start.x, y: 0, z: CFG.start.z, wall: null, jump: null, r: CFG.cat.radius, yaw: CFG.start.yaw, v: 0, w: 0, kx: 0, kz: 0, eye: CFG.cat.eye, lx: 0, ly: 0 };
 const snd = new Sound(), ui = new Controls($('pad'), $('gl'));
-let hemi, mats; let R, scene, cam, sun, city, people, fish, wave, kitty, paws, intro, W = 1, H = 1, pr = 1, fogOn = { near: 24, far: 190 };
+let hemi, mats; let R, scene, cam, sun, city, people, fish, dogs, wave, kitty, paws, intro, W = 1, H = 1, pr = 1, fogOn = { near: 24, far: 190 };
 
 async function boot() {
   R = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
@@ -39,10 +40,11 @@ async function boot() {
   sun = new THREE.DirectionalLight('#ffb878', 4.3); sun.castShadow = true; sun.shadow.mapSize.setScalar(CFG.view.shadowMap); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; sun.shadow.camera.near = 1; sun.shadow.camera.far = 320; scene.add(sun, sun.target);
   city = buildCity(scene, mats, atlas); await frame();
   people = new People(scene, mats, city.colliders, snd); fish = new Fish(scene, city.colliders); wave = makeWave(); scene.add(wave); await frame();
+  dogs = new Dogs(scene, city.colliders, snd); await frame();
   kitty = makeCat({ rimK: .35, cut: 9, dir: -1 }); scene.add(kitty.group); paws = makePaws(); cam.add(paws.group); paws.group.visible = false; paws.spread = pawSpread();
   resetCat(); shadowAt(0, 0, 80); cam.position.set(0, 60, 0); R.compile(scene, cam); await frame();
   $('start').disabled = false; $('start').textContent = '變做貓';
-  if (DEBUG) window.__g = { G, cat, city, people, fish, ui, R, scene, cam, THREE, step, render, setState, startSpots, pickLevel, intro: () => intro, sun, snd };
+  if (DEBUG) window.__g = { G, cat, city, people, fish, dogs, ui, R, scene, cam, THREE, step, render, setState, startSpots, pickLevel, intro: () => intro, sun, snd };
   window.__ready = true;
 }
 const frame = () => new Promise(r => DEBUG ? setTimeout(r, 0) : requestAnimationFrame(() => setTimeout(r, 0)));
@@ -69,7 +71,7 @@ function startSpots() {
   return all;
 }
 const pickStart = () => { const a = startSpots(); return a[Math.floor(Math.random() * a.length)] || CFG.start; };
-function newGame() { G.level = pick; people.setLevel(lv()); G.start = pickStart(); resetCat(); fish.place(lv().fish, G.start, city.info.goal); fish.update(G.time); }
+function newGame() { G.level = pick; people.setLevel(lv()); G.start = pickStart(); resetCat(); fish.place(lv().fish, G.start, city.info.goal); fish.update(G.time); dogs.place(lv().dogs, G.start, city.info.goal, fish.spots.road); people.dogs = dogs.list; }
 function resetCat() { const s = G.start; Object.assign(cat, { x: s.x, y: 0, z: s.z, wall: null, jump: null, yaw: s.yaw, v: 0, w: 0, kx: 0, kz: 0, eye: CFG.cat.eye }); Object.assign(G, { play: 0, hits: 0, fish: 0, meow: 0, wave: 9, hp: lv().hp, inv: 0, hurt: 0, peeks: lv().peeks, held: 0, shake: 0, safe: { x: s.x, z: s.z, yaw: s.yaw } }); placeKitty(cat.x, cat.z, cat.yaw); people?.reset(cat.x, cat.z, -Math.sin(cat.yaw), -Math.cos(cat.yaw)); hud(); }
 const placeKitty = (x, z, yaw) => { kitty.group.position.set(x, 0, z); kitty.group.rotation.y = yaw + Math.PI; };
 
@@ -94,7 +96,7 @@ function setState(s) {
   $('title').hidden = s !== 'title'; $('skip').hidden = s !== 'intro'; $('mapui').hidden = s !== 'map' && s !== 'peek'; $('mapcard').hidden = s !== 'map'; $('peekbar').hidden = s !== 'peek'; $('hud').hidden = !['play', 'faint', 'peek'].includes(s); $('pad').hidden = s !== 'play'; $('tools').hidden = $('meow').hidden = $('jump').hidden = s !== 'play'; if (wave && s !== 'play') wave.visible = false; $('end').hidden = true; $('whiskers').classList.toggle('on', s === 'play');
   if (s !== 'play') { $('hurt').style.opacity = 0; if (s !== 'faint') $('toast').classList.remove('on'); }
   if (sun) { sun.shadow.autoUpdate = s !== 'map' && s !== 'peek'; sun.shadow.needsUpdate = true; } // 俯瞰時陰影只畫一次，慳返一半運算
-  if (fish) fish.group.visible = s !== 'map' && s !== 'peek'; // 地図には出さない
+  if (fish) fish.group.visible = s !== 'map' && s !== 'peek'; if (dogs) dogs.group.visible = fish.group.visible; $('dogmark').hidden = true; // 地図には出さない
   paws && (paws.group.visible = s === 'play'); if (s !== 'intro') caption('');
   if (s === 'intro') { snd.sparkle(); G.cue = 0; }
   if (s === 'map' || s === 'peek') { kitty.group.visible = s === 'map'; fitMap(); shadowAt(0, 0, 84); }
@@ -130,8 +132,14 @@ function stepDescend(dt) { // 俯瞰 → 飛落貓背後 → 入到貓眼
 }
 
 // ───────── 「喵」：近くの通行人を立ち止まらせる ─────────
+function stepDogs(dt) { // 犬の更新 + 画面の外から追われているときの方向表示
+  dogs.update(dt, G.time, cat, G.inv > 0, lv().dogSpeed, (dx, dz) => { if (G.inv > 0 || G.state !== 'play') return false; onHit(dx, dz, { dog: true }); return true; });
+  const c = G.state === 'play' && dogs.chaser(cat), b = $('dogmark'); if (!c) { b.hidden = true; return; }
+  const a = angDiff(cat.yaw + cat.lx, Math.atan2(cat.x - c.x, cat.z - c.z)), half = Math.atan(Math.tan(cam.fov * Math.PI / 360) * W / H); b.hidden = Math.abs(a) < half; if (b.hidden) return;
+  b.style.transform = `translate(${W * .5 - Math.sin(a) * Math.min(W * .4, 300)}px,${H * (.5 - Math.cos(a) * .07)}px) translate(-50%,-50%) scale(${lerp(1.25, .7, clamp((c.d - 1) / 8, 0, 1))})`; b.classList.toggle('close', c.d < 3); b.style.setProperty('--a', `${-a}rad`);
+}
 function makeWave() { const g = new THREE.Group(), geo = new THREE.RingGeometry(.94, 1, 56).rotateX(-Math.PI / 2); for (let i = 0; i < 3; i++) g.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#ffd98a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }))); g.visible = false; return g; }
-function meow() { if (G.state !== 'play' || G.meow > 0) return; G.meow = lv().wait; G.wave = 0; wave.position.set(cat.x, .035, cat.z); snd.meow(1.15); people.meow(cat.x, cat.z, CFG.meowRange, lv().stop, lv().charm); }
+function meow() { if (G.state !== 'play' || G.meow > 0) return; G.meow = lv().wait; G.wave = 0; wave.position.set(cat.x, .035, cat.z); snd.meow(1.15); people.meow(cat.x, cat.z, CFG.meowRange, lv().stop, lv().charm); dogs.hear(cat.x, cat.z); }
 function stepMeow(dt) { // 声の輪が広がる + ボタンの充填表示
   G.meow = Math.max(0, G.meow - dt); G.wave += dt; wave.visible = G.wave < 1.1; wave.children.forEach((m, i) => { const t = clamp((G.wave - i * .14) / .8, 0, 1); m.scale.setScalar(.2 + t * CFG.meowRange); m.material.opacity = t > 0 ? (1 - t) * .8 : 0; });
   const b = $('meow'); b.style.setProperty('--p', 1 - G.meow / lv().wait); b.classList.toggle('wait', G.meow > 0);
@@ -164,14 +172,14 @@ function stepWall(dt, fwd, turning) {
 
 function onHit(dx, dz, p) {
   if (G.inv > 0 || G.state !== 'play') return; G.inv = G.hurt = CFG.invuln; G.hp--; G.hits++; cat.kx = dx * CFG.knock; cat.kz = dz * CFG.knock; cat.v = 0; G.shake = 1; snd.hit(); snd.meow(.8); navigator.vibrate?.(60); hud();
-  toast(p.bike ? '叮叮！單車呀！' : ['哎呀，邊個？', '踩親嘢添？', '啊，有貓！'][G.hits % 3]); if (G.hp <= 0) setState('faint');
+  toast(p.dog ? '汪！俾狗捉到喇！' : p.bike ? '叮叮！單車呀！' : ['哎呀，邊個？', '踩親嘢添？', '啊，有貓！'][G.hits % 3]); if (G.hp <= 0) setState('faint');
 }
 
 function stepPlay(dt) {
   const c = CFG.cat, f = ui.get('up'), k = ui.get('down'), l = ui.get('left'), r = ui.get('right'); G.play += dt; G.inv = Math.max(0, G.inv - dt); G.hurt = Math.max(0, G.hurt - dt); stepMeow(dt);
   G.held = f ? G.held + dt : 0; const want = f ? (cat.wall ? c.wallWalk : lerp(c.walk, c.run, smooth(c.runAfter, c.runAfter + .9, G.held))) : k ? -c.back : 0; if (cat.y) G.held = 0; cat.v = damp(cat.v, want, c.accel, dt); cat.w = damp(cat.w, (l ? c.turn : 0) - (r ? c.turn : 0), c.turnAccel, dt); if (!cat.jump) cat.yaw += cat.w * dt;
   const fx = -Math.sin(cat.yaw), fz = -Math.cos(cat.yaw), ox = cat.x, oz = cat.z; if (cat.jump) stepJump(dt); else if (cat.wall) stepWall(dt, f, l || r); else { cat.x += (fx * cat.v + cat.kx) * dt; cat.z += (fz * cat.v + cat.kz) * dt; } cat.kx = damp(cat.kx, 0, 6, dt); cat.kz = damp(cat.kz, 0, 6, dt);
-  people.update(dt, cat, fx, fz, onHit, GUARD()); if (G.state !== 'play') return; const air = cat.y > 0 || !!cat.jump, bump = !air && city.colliders.resolve(cat, cat.r, true); $('jump').classList.toggle('wait', !jumpTarget());
+  people.update(dt, cat, fx, fz, onHit, GUARD()); if (G.state !== 'play') return; stepDogs(dt); if (G.state !== 'play') return; const air = cat.y > 0 || !!cat.jump, bump = !air && city.colliders.resolve(cat, cat.r, true); $('jump').classList.toggle('wait', !jumpTarget());
   if (fish.eat(cat)) { const heal = G.hp < lv().hp; if (heal) G.hp++; G.fish++; snd.eat(); hud(); toast(heal ? '好食！體力 +1' : '好食！魚乾呀！'); }
   const moved = Math.hypot(cat.x - ox, cat.z - oz), sp = moved / Math.max(dt, 1e-4); if (bump && Math.abs(cat.v) > 1.5 && sp < Math.abs(cat.v) * .35) { cat.v *= .4; G.held = 0; if (!(G.bumpT > 0)) { snd.bump(); G.bumpT = .5; } } G.bumpT = (G.bumpT || 0) - dt;
   G.phase += moved * 9.5; const gait = cat.jump ? 0 : clamp(sp / 2.2, 0, 1); if (Math.floor(G.phase / Math.PI) !== G.stepped) { G.stepped = Math.floor(G.phase / Math.PI); if (gait > .2) snd.paw(); }
@@ -186,7 +194,7 @@ function stepPlay(dt) {
 function stepPeek(dt) { const T = CFG.peekTime; people.update(dt * .25, { x: cat.x, z: cat.z, r: -9 }, 0, 1, () => { }); $('peekbar').firstElementChild.style.transform = `scaleX(${clamp(1 - G.t / T, 0, 1)})`; pins(); lids(Math.max(1 - G.t / .3, smooth(T - .3, T, G.t), 0)); if (G.t >= T) { setState('play'); G.open = .4; } }
 function stepFaint() { // 體力用晒：縮埋一陣，喺附近安全位置再起步
   const t = G.t; cam.position.y = lerp(cat.eye, .09, smooth(0, .5, t)); cam.rotation.z = smooth(0, .5, t) * .5; lids(t < 2.1 ? smooth(.4, 1.1, t) : 1); if (t > .9 && !G.slept) { G.slept = true; toast('縮埋一角，抖返啖氣…', 2); }
-  if (t > 2.6) { G.slept = false; G.hp = lv().hp; G.play += 8; G.inv = 2.5; G.hurt = 0; Object.assign(cat, G.safe, { y: 0, wall: null, jump: null, v: 0, w: 0, kx: 0, kz: 0 }); people.reset(cat.x, cat.z, -Math.sin(cat.yaw), -Math.cos(cat.yaw)); hud(); setState('play'); G.open = .7; }
+  if (t > 2.6) { G.slept = false; G.hp = lv().hp; G.play += 8; G.inv = 2.5; G.hurt = 0; Object.assign(cat, G.safe, { y: 0, wall: null, jump: null, v: 0, w: 0, kx: 0, kz: 0 }); people.reset(cat.x, cat.z, -Math.sin(cat.yaw), -Math.cos(cat.yaw)); hud(); dogs.calmDown(); setState('play'); G.open = .7; }
 }
 function stepEnd(dt) { // 由貓眼拉返出嚟，影住隻貓坐喺門口
   const g = city.info.goal, t = smooth(0, 3.4, G.t), ex = g.gate.x - g.door.x, ez = g.gate.z - g.door.z, l = Math.hypot(ex, ez), ux = ex / l, uz = ez / l; if (!G.seat) { G.seat = { x: cat.x, z: cat.z, p: cam.position.clone(), q: cam.quaternion.clone(), f: cam.fov }; }

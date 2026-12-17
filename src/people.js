@@ -53,7 +53,7 @@ function heartTex() { const c = document.createElement('canvas'); c.width = c.he
 
 export class People {
   constructor(scene, mats, colliders, audio) {
-    this.col = colliders; this.audio = audio; this.list = []; this.group = new THREE.Group(); scene.add(this.group);
+    this.col = colliders; this.audio = audio; this.list = []; this.dogs = []; this.group = new THREE.Group(); scene.add(this.group);
     const n = CFG.people.bikes + Math.max(...Object.values(CFG.levels).map(l => l.people)), g = GEO(); this.inst = {};
     const cloth = new THREE.MeshLambertMaterial({ map: mats.textures.cloth, side: THREE.DoubleSide }), skin = new THREE.MeshLambertMaterial({}), face = new THREE.MeshLambertMaterial({ vertexColors: true }), shoe = new THREE.MeshStandardMaterial({ roughness: .42, envMap: mats.paint.envMap, envMapIntensity: .6 });
     for (const k in g) { const m = new THREE.InstancedMesh(g[k], ['shoe', 'sole', 'bag'].includes(k) ? shoe : k === 'head' ? face : ['bare', 'hair', 'hand'].includes(k) ? skin : cloth, n * COUNT[k]); m.frustumCulled = false; m.castShadow = !['hair', 'hand', 'sole', 'sh', 'pelvis', 'bag'].includes(k); m.receiveShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, col('#ffffff')); this.inst[k] = m; this.group.add(m); }
@@ -112,6 +112,7 @@ export class People {
       if (p.aware && !p.bike && cd < 2.2 && ahead > .3) { const s = Math.sign(cx * ox + cz * oz) || 1; hx -= ox * s * .9; hz -= oz * s * .9; v *= .6; }
       if (p.bike && remain < 3) v *= .6;
       for (const q of L) { if (q === p || q.off) continue; const ax = p.x - q.x, az = p.z - q.z, d = ax * ax + az * az; if (d < .64 && d > 1e-4) { const k = (.8 - Math.sqrt(d)) * 1.6 / Math.sqrt(d); hx += ax * k; hz += az * k; } }
+      for (const q of this.dogs) { const ax = p.x - q.x, az = p.z - q.z, d = Math.hypot(ax, az); if (d < .9 && d > .01) { const k = (.9 - d) * 2.2 / d; hx += ax * k; hz += az * k; } } // 犬をよける
       const hl = Math.hypot(hx, hz) || 1; hx /= hl; hz /= hl; tmp.x = p.x + hx * v * dt; tmp.z = p.z + hz * v * dt; this.col.resolve(tmp, p.bike ? .34 : .26, false); if (avoid) { const ax = tmp.x - avoid[0], az = tmp.z - avoid[1], d = Math.hypot(ax, az) || 1; if (d < avoid[2]) { tmp.x = avoid[0] + ax / d * avoid[2]; tmp.z = avoid[1] + az / d * avoid[2]; if (ax * dx + az * dz < 0) this.detour(p, lat, (avoid[0] - nx) * ox + (avoid[1] - nz) * oz, avoid[2] + .25); } }
       const prog = ((tmp.x - p.x) * dx + (tmp.z - p.z) * dz) / (v * dt + 1e-6); if (prog < .35) { p.stuck += dt; if (p.stuck > .12) { p.stuck = 0; const m = this.width(p.e) / 2 - .5; p.side = clamp((lat > 0 ? -1 : 1) * rnd(.9, 2) + lat - p.lane, -m - p.lane, m - p.lane); p.hold = 1.1; } } else p.stuck = Math.max(0, p.stuck - dt * .5);
       p.hold = Math.max(0, (p.hold || 0) - dt); if (!p.hold) p.side = damp(p.side, 0, 1.2, dt);

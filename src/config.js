@@ -17,14 +17,18 @@ export const CFG = {
     jumpTime: 0.42,
   },
   // 難易度。dist = 屋企までの道のり（m）、hp = 体力、peeks = 地図を見られる回数、fish = 煮干しの数
+  // dogs = 犬の数、dogSpeed = 犬が追う速さ（猫は歩き 2.5、全力 4.0）
   // people = 近くにいる通行人の数、speed = 歩く速さの倍率、aware = 猫に気づいてよける人の割合
   // stop = 「喵」で通行人が止まる秒数、wait = 次に鳴けるまでの秒数、charm = 反応する人の割合
   levels: {
-    easy: { name: '簡單', dist: [90, 120], hp: 5, peeks: 5, fish: 12, people: 28, speed: .85, aware: .6, stop: 3.5, wait: 6, charm: 1 },
-    normal: { name: '普通', dist: [120, 155], hp: 3, peeks: 3, fish: 9, people: 42, speed: 1, aware: .35, stop: 2.5, wait: 9, charm: .85 },
-    hard: { name: '困難', dist: [155, 185], hp: 2, peeks: 1, fish: 6, people: 56, speed: 1.15, aware: .15, stop: 2, wait: 13, charm: .65 },
+    easy: { name: '簡單', dist: [90, 120], hp: 5, peeks: 5, fish: 12, dogs: 1, dogSpeed: 3.0, people: 28, speed: .85, aware: .6, stop: 3.5, wait: 6, charm: 1 },
+    normal: { name: '普通', dist: [120, 155], hp: 3, peeks: 3, fish: 9, dogs: 2, dogSpeed: 3.4, people: 42, speed: 1, aware: .35, stop: 2.5, wait: 9, charm: .85 },
+    hard: { name: '困難', dist: [155, 185], hp: 2, peeks: 1, fish: 6, dogs: 4, dogSpeed: 3.7, people: 56, speed: 1.15, aware: .15, stop: 2, wait: 13, charm: .65 },
   },
   invuln: 1.8,          // 被踢之後幾耐唔會再受傷
+  // see = 猫に気づく距離、wake = 寝ている犬が起きる距離、hear = 「喵」が聞こえる距離、notice = 追い始めるまでの秒数
+  // range = なわばりの広さ、guard = 塀の下などで待つ秒数、reach = つかまる距離
+  dog: { see: 6, wake: 3, hear: 9, notice: 1.1, range: 14, guard: 4, reach: .42 },
   meowRange: 5,         // 「喵」が届く距離
   eatRange: 0.4,        // この距離まで近づくと煮干しを食べる
   startSafe: 3,         // 歩き始めの数秒は蹴られない（通行人も避けて通る）
