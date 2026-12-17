@@ -4,6 +4,7 @@
 .wait [data-t],.wait [data-th]{visibility:hidden}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--cream);font:500 16px/1.55 var(--f);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+html.zoomed,html.zoomed *{touch-action:pinch-zoom!important}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 [hidden]{display:none!important}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:none}
@@ -86,7 +87,7 @@ header p{margin-top:16px;font-size:17px;text-shadow:0 1px 10px rgba(20,5,30,.9)}
 dl{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:20px}dt{font-size:14px;opacity:.85}dd{margin:0;font-weight:900;font-size:23px;white-space:nowrap;color:var(--gold);font-variant-numeric:tabular-nums}
 /* 分享 */
 #title #share{position:absolute;z-index:1;left:calc(14px + env(safe-area-inset-left,0px));top:calc(14px + var(--st));height:44px;padding:0 14px}
-#shared{position:fixed;z-index:20;left:50%;top:calc(70px + var(--st));transform:translateX(-50%);width:min(340px,100vw - 32px);padding:14px 18px;border-radius:20px;background:var(--cream);color:var(--ink);text-align:center;box-shadow:0 10px 36px rgba(20,5,30,.5)}#shared p:first-child{font-weight:900;font-size:18px}#shared p{font-size:15px}#shared textarea{width:100%;margin-top:8px;padding:8px 10px;border:1px solid rgba(42,24,48,.35);border-radius:10px;background:#fff;color:inherit;font:500 14px/1.5 var(--f);resize:none;touch-action:auto;user-select:text;-webkit-user-select:text}
+#shared{position:fixed;z-index:20;left:50%;top:calc(70px + var(--st));transform:translateX(-50%);width:min(340px,100vw - 32px);padding:14px 18px;border-radius:20px;background:var(--cream);color:var(--ink);text-align:center;box-shadow:0 10px 36px rgba(20,5,30,.5)}#shared p:first-child{font-weight:900;font-size:18px}#shared p{font-size:15px}#shared textarea{width:100%;margin-top:8px;padding:8px 10px;border:1px solid rgba(42,24,48,.35);border-radius:10px;background:#fff;color:inherit;font:500 16px/1.5 var(--f);resize:none;touch-action:auto;user-select:text;-webkit-user-select:text}
 /* 對白 */
 #toast.think{font-weight:700;font-size:17px;line-height:1.5;width:fit-content;max-width:min(440px,100vw - 40px);margin:0 auto;padding:6px 16px;border-radius:19px;background:rgba(42,24,48,.62);text-shadow:none}
 #says{position:fixed;inset:0;overflow:hidden;pointer-events:none}.say{position:absolute;left:0;top:0;width:max-content;max-width:210px;padding:6px 13px;border-radius:16px;background:var(--cream);color:var(--ink);font-weight:700;font-size:15px;line-height:1.4;text-align:center;box-shadow:0 3px 12px rgba(20,5,30,.4);opacity:0;transition:opacity .2s}.say.on{opacity:1}.say::after{content:"";position:absolute;left:calc(50% + var(--x,0px));top:calc(100% - 1px);margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top:9px solid var(--cream)}

@@ -5,7 +5,7 @@ const T = {
   zh: {
     page: '貓貓返屋企', title1: '貓貓', title2: '返屋企', lead: '黃昏行過神社，忽然變咗隻貓。',
     level: '難度', easy: '簡單', normal: '普通', hard: '困難', swap: '換另一個人', m: '男打工仔', f: '女打工仔', jk: '高中女生', jr: '初中男生', boy: '小學男生', girl: '小學女生', orange: '橘貓', tuxedo: '黑白貓', calico: '三色貓', grey: '灰虎斑', siamese: '暹羅貓', start: '變做貓', preparing: '準備緊條街…', no3d: '部機開唔到 3D 畫面', rights: '版權資料', skip: '略過',
-    cue1: '黃昏，你行過神社…', cue2: '月光忽然聚埋嚟', cue3: '咦？我隻手…', cue4: '變咗隻{cat}？！',
+    cue1: '黃昏，你行過神社…', cue2: '月光忽然聚埋嚟', cue3: '喵？…咦，我把聲？', cue4: '我變咗隻{cat}？！',
     here: '你喺呢度', house: '屋企', shrine: '神社', sento: '錢湯', park: '公園', shops: '商店街',
     map: '<b>記住點行返屋企。</b>落到地面就冇地圖㗎喇。屋企有<em>紅色屋頂</em>、<em>鯉魚旗</em>同<em>金色貓掌</em>。', rule: '<em>食夠 {n} 條魚乾</em>先變得返人。', ruleFree: '跟住貓掌行就搵到屋企。', ruleLimit: '限時 {n} 分鐘。', ruleHard: '限時 {n} 分鐘！', go: '記住咗，出發',
     hp: '體力', hpN: '體力 {n}', peekN: '望地圖，仲有 {n} 次', fishN: '魚乾 {n} 條，要食 {m} 條', sound: '聲音', pad: '方向掣', up: '前進', left: '左轉', right: '右轉', down: '後退', jump: '跳', jumpL: '跳上高處、跳過矮嘢、落返地面', meow: '喵', meowL: '喵，叫停路人',
@@ -20,7 +20,7 @@ const T = {
   tw: {
     page: '貓貓回家', title1: '貓貓', title2: '回家', lead: '黃昏路過神社，忽然變成了一隻貓。',
     level: '難度', easy: '簡單', normal: '普通', hard: '困難', swap: '換另一個人', m: '男上班族', f: '女上班族', jk: '高中女生', jr: '國中男生', boy: '國小男生', girl: '國小女生', orange: '橘貓', tuxedo: '賓士貓', calico: '三花貓', grey: '灰虎斑', siamese: '暹羅貓', start: '變成貓', preparing: '正在準備街道…', no3d: '這台裝置無法顯示 3D 畫面', rights: '版權資訊', skip: '跳過',
-    cue1: '黃昏，你走過神社…', cue2: '月光忽然聚了過來', cue3: '咦？我的手…', cue4: '變成{cat}了？！',
+    cue1: '黃昏，你走過神社…', cue2: '月光忽然聚了過來', cue3: '喵？…咦，我的聲音？', cue4: '我變成{cat}了？！',
     here: '你在這裡', house: '家', shrine: '神社', sento: '錢湯', park: '公園', shops: '商店街',
     map: '<b>記住回家的路。</b>落地之後就沒有地圖了。家的標記是<em>紅色屋頂</em>、<em>鯉魚旗</em>和<em>金色貓掌</em>。', rule: '<em>吃到 {n} 條小魚乾</em>才能變回人。', ruleFree: '跟著貓掌走就能找到家。', ruleLimit: '限時 {n} 分鐘。', ruleHard: '限時 {n} 分鐘！', go: '記住了，出發',
     hp: '體力', hpN: '體力 {n}', peekN: '看地圖，還剩 {n} 次', fishN: '小魚乾 {n} 條，需要 {m} 條', sound: '聲音', pad: '方向鍵', up: '前進', left: '左轉', right: '右轉', down: '後退', jump: '跳', jumpL: '跳上高處、跳過矮的東西、回到地面', meow: '喵', meowL: '喵，讓路人停下來',
@@ -35,7 +35,7 @@ const T = {
   en: {
     page: 'A Cat’s Way Home', title1: 'A Cat’s ', title2: 'Way Home', lead: 'Passed a shrine. Became a cat.',
     level: 'Difficulty', easy: 'Easy', normal: 'Normal', hard: 'Hard', swap: 'Choose another person', m: 'Office man', f: 'Office woman', jk: 'High school girl', jr: 'Middle school boy', boy: 'Little boy', girl: 'Little girl', orange: 'ginger cat', tuxedo: 'tuxedo cat', calico: 'calico cat', grey: 'grey tabby', siamese: 'Siamese cat', start: 'Become a cat', preparing: 'Building the town…', no3d: 'This device can’t show 3D', rights: 'Licenses', skip: 'Skip',
-    cue1: 'Dusk. You pass a shrine…', cue2: 'Moonlight gathers around you', cue3: 'Huh? My hand…', cue4: 'I’m a {cat}?!',
+    cue1: 'Dusk. You pass a shrine…', cue2: 'Moonlight gathers around you', cue3: 'Meow? …Wait, my voice?', cue4: 'I’m a {cat}?!',
     here: 'You are here', house: 'Home', shrine: 'Shrine', sento: 'Bathhouse', park: 'Park', shops: 'Shops',
     map: '<b>Remember the way home.</b> There’s no map once you land. Look for the <em>red roof</em>, <em>carp streamers</em> and <em>golden paw</em>. ', rule: '<em>Eat {n} dried fish</em> to turn human again. ', ruleFree: 'Just follow the paw.', ruleLimit: 'You have {n} minutes.', ruleHard: 'Only {n} minutes!', go: 'Got it, let’s go',
     hp: 'Health', hpN: 'Health {n}', peekN: 'Look at the map, {n} left', fishN: '{n} of {m} dried fish eaten', sound: 'Sound', pad: 'Direction buttons', up: 'Forward', left: 'Turn left', right: 'Turn right', down: 'Back', jump: 'Jump', jumpL: 'Jump up, over or back down', meow: 'Meow', meowL: 'Meow to stop people',
@@ -50,7 +50,7 @@ const T = {
   ja: {
     page: 'ねこかえり', title1: 'ねこ', title2: 'かえり', lead: '夕暮れに神社を通ったら、ねこになった。',
     level: '難易度', easy: 'かんたん', normal: 'ふつう', hard: 'むずかしい', swap: '別の人に替える', m: '会社員（男性）', f: '会社員（女性）', jk: '女子高校生', jr: '男子中学生', boy: '小学生の男の子', girl: '小学生の女の子', orange: '茶トラ', tuxedo: 'ハチワレ', calico: '三毛猫', grey: 'サバトラ', siamese: 'シャムねこ', start: 'ねこになる', preparing: '街を準備中…', no3d: 'この端末では 3D を表示できません', rights: 'ライセンス', skip: 'スキップ',
-    cue1: '夕暮れ、神社の前を通ると…', cue2: '月の光が集まってきた', cue3: 'あれ？ 手が…', cue4: '{cat}になってる？！',
+    cue1: '夕暮れ、神社の前を通ると…', cue2: '月の光が集まってきた', cue3: 'ニャー？…あれ、声が？', cue4: '{cat}になってる？！',
     here: 'いまここ', house: 'おうち', shrine: '神社', sento: '銭湯', park: '公園', shops: '商店街',
     map: '<b>帰り道を覚えよう。</b>地面に降りたら地図はありません。おうちの目印は<em>赤い屋根</em>と<em>こいのぼり</em>と<em>金色の肉球</em>。', rule: '<em>煮干しを {n} 匹</em>食べると人に戻れます。', ruleFree: '肉球を目指せば着きます。', ruleLimit: '制限時間は {n} 分。', ruleHard: '制限時間は {n} 分！', go: '覚えた、出発',
     hp: '体力', hpN: '体力 {n}', peekN: '地図を見る、あと {n} 回', fishN: '煮干し {n} 匹、必要な数は {m} 匹', sound: '音', pad: '方向ボタン', up: '前へ', left: '左を向く', right: '右を向く', down: '後ろへ', jump: '跳ぶ', jumpL: '高い所に跳び乗る、低い物を跳び越える、地面に降りる', meow: 'ニャー', meowL: 'ニャーと鳴いて人を止める',

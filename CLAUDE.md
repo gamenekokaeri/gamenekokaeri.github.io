@@ -16,6 +16,8 @@
 - 碰撞：`b.solid()`／`b.solidC()`，最後一個參數 `false` = 只擋路人，貓可以鑽過。`solid()` 只準確支援 90° 倍數旋轉。
 - 畀貓跳上去嘅嘢：`b.solid(..., true, 高度, { perch: 'pad', mat })`；唔擋路淨係企得嘅面（車頂、簷篷）用 `b.perch()`。`solidC()` 加高度 = 跳得過。貓企喺高處時 `cat.high = true`，路人同狗就掂唔到。
 - 聲音素材喺 `synth.js`（純計算，node 都行到），手機喇叭播唔到 250Hz 以下，撞擊聲一定要有中頻。
+- 切換 app 返嚟，iPhone 會停咗個 AudioContext。`audio.js` 嘅 `wake()` 負責叫醒，叫唔醒就喺下次掂畫面時由 `unlock()` 開過個新嘅。唔好改返淨係 `resume()`。
+- `nozoom.js` 擋住 iPhone 兩隻手指同時撳掣而放大成頁。新加嘅遊戲掣如果用 `pointerdown`，要加入佢個選擇器；輸入格字體唔好細過 16px。
 - 貓叫同狗吠係真錄音：`audio.js` 嘅 `CLIPS`（檔案、由幾秒到幾秒），載入唔到先用 `synth.js` 嘅 `voice()` 版本。加錄音要喺 `licenses.txt` 寫來源。
 - 加一款貓：`cat.js` 嘅 `COATS` 加一行，`lang.js` 加個名。加一個主角：`human.js` 嘅 `PEOPLE` 加一行，`lang.js` 加個名。
 - 介面文字有四種語言（`lang.js`），加字要四種都加。對白喺 `lines.js`，每句一行寫齊四種。

@@ -17,6 +17,7 @@ import { Dogs } from './dog.js';
 import { line } from './lines.js';
 import { Talk } from './talk.js';
 import { share, hide } from './share.js';
+import './nozoom.js';
 import { tr, label, setLang, lang } from './lang.js';
 
 const $ = (id) => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -85,7 +86,7 @@ function showBest() { let b = 0; try { b = +localStorage.getItem(BEST + MAPS[pic
 let who = WHO[0]; try { const k = localStorage.getItem('neko-who'); if (WHO.includes(k)) who = k; } catch { }
 $('dots').innerHTML = WHO.map(() => '<i></i>').join(''); const beside = (d) => WHO[(WHO.indexOf(who) + d + WHO.length) % WHO.length];
 function pickWho(k, dir = 1) { if (k !== who) intro?.choose(k, dir); who = k; [...$('dots').children].forEach((d, i) => d.classList.toggle('on', WHO[i] === k)); label($('who'), k); try { localStorage.setItem('neko-who', k); } catch { } }
-const swapWho = (dir) => { if (G.state !== 'title' || !intro) return; snd.ui(); pickWho(beside(-dir), dir); };
+const swapWho = (dir) => { if (G.state !== 'title' || !intro) return; pickWho(beside(-dir), dir); snd.swap(WHO.indexOf(who)); };
 { let id = null, sx = 0; const end = () => { id = null; intro?.drag(0); };
   addEventListener('pointerdown', e => { if (G.state !== 'title' || id !== null || e.target.closest?.('button,label')) return; id = e.pointerId; sx = e.clientX; });
   addEventListener('pointermove', e => { if (e.pointerId !== id) return; if (G.state !== 'title') return end(); const d = e.clientX - sx; if (Math.abs(d) > 44) { end(); swapWho(Math.sign(d)); } else intro?.drag(d / 90); });
@@ -242,7 +243,7 @@ function stepJump(dt) {
 function stepPad(dt, fwd) { // 箱や車の上：自由に歩き、端で前進を押し続けると前へ降りる
   const w = cat.wall, mx = Math.min(.12, (w.x1 - w.x0) / 2), mz = Math.min(.12, (w.z1 - w.z0) / 2), fx = -Math.sin(cat.yaw), fz = -Math.cos(cat.yaw), d = cat.v * dt, p = { x: cat.x + fx * d, z: cat.z + fz * d }; if (!w.nest) city.colliders.resolve(p, .12, true, 99);
   const x = w.nest ? cat.x : clamp(p.x, w.x0 + mx, w.x1 - mx), z = w.nest ? cat.z : clamp(p.z, w.z0 + mz, w.z1 - mz), stuck = (x - cat.x) * fx + (z - cat.z) * fz < Math.abs(d) * .4; cat.x = x; cat.z = z; G.push = fwd && stuck && cat.v > .6 ? G.push + dt : 0; if (G.push > CFG.cat.edge) { G.push = 0; const to = padExit([0]); if (to) return to.wall ? leapOnto(to, fx, fz) : leap(to); cat.v = 0; }
-  if (!w.nest || G.hp >= lv().hp || G.rested.has(w)) return; const t = G.rest; G.rest += dt; if (Math.floor(t / .9) !== Math.floor(G.rest / .9) || !t) snd.purr(); if (G.rest >= CFG.cat.nest) { G.rested.add(w); G.hp++; hud(); snd.love(); toast(tr('nestHp'), 1.8); } // 箱の中でひと休み
+  if (!w.nest || G.hp >= lv().hp || G.rested.has(w)) return; G.rest += dt; if (G.rest >= CFG.cat.nest) { G.rested.add(w); G.hp++; hud(); snd.love(); toast(tr('nestHp'), 1.8); } // 箱の中でひと休み
 }
 function stepWall(dt, fwd, turning) {
   const w = cat.wall, [ux, uz] = AXES(w), fx = -Math.sin(cat.yaw), fz = -Math.cos(cat.yaw), c = fx * ux + fz * uz, s = Math.sign(c) || 1, col = city.colliders;
@@ -265,7 +266,7 @@ function stepHeld(dt) {
   if (passTime(dt)) return people.letGo(); const p = people.fan, f = G.from; if (!p) return release(); G.shake = damp(G.shake, 0, 5, dt); G.phase += dt * 3;
   people.update(dt, { x: cat.x, z: cat.z, r: -9, y: 2 }, -Math.sin(cat.yaw), -Math.cos(cat.yaw), () => { }); dogs.update(dt, G.time, { x: 999, z: 999, y: 0 }, true, 0, () => false); const sway = calm ? 0 : Math.sin(G.time * 41) * G.shake * .05; let pitch = 0;
   if (G.hug === 'pet') { // 相手のほうを向いて見上げる
-    const t = p.fan.t, e = smooth(0, .5, t) * (1 - smooth(CFG.fan.pet - .35, CFG.fan.pet, t)); cat.yaw += angDiff(cat.yaw, Math.atan2(cat.x - p.x, cat.z - p.z)) * Math.min(1, dt * 6); cam.position.set(cat.x, CFG.cat.eye - .02 * e + (calm ? 0 : Math.sin(t * 7) * .008 * e), cat.z); pitch = .66 * e; if (Math.floor(t / .8) !== Math.floor((t - dt) / .8)) snd.purr();
+    const t = p.fan.t, e = smooth(0, .5, t) * (1 - smooth(CFG.fan.pet - .35, CFG.fan.pet, t)); cat.yaw += angDiff(cat.yaw, Math.atan2(cat.x - p.x, cat.z - p.z)) * Math.min(1, dt * 6); cam.position.set(cat.x, CFG.cat.eye - .02 * e + (calm ? 0 : Math.sin(t * 7) * .008 * e), cat.z); pitch = .66 * e; if (t >= 1.7 && t - dt < 1.7) snd.meow(.5, 'meow', .95); // 抱かれた瞬間は grab() で鳴くので、途中で小さくもう一声
     if (t >= CFG.fan.pet) { const heal = G.hp < lv().hp; if (heal) G.hp++; hud(); release(); toast(tr(heal ? 'petHp' : 'petEnd'), 1.8); return; }
   } else if (!G.drop) { // 胸の前で抱えられて進む
     f.far += Math.hypot(p.x - f.px, p.z - f.pz); f.px = p.x; f.pz = p.z; const e = smooth(0, .7, p.fan.t), X = p.x + Math.sin(p.yaw) * .2, Z = p.z + Math.cos(p.yaw) * .2; cat.x = lerp(f.x, X, e); cat.z = lerp(f.z, Z, e); cat.yaw = f.yaw + angDiff(f.yaw, p.yaw + Math.PI) * e; cam.position.set(cat.x, lerp(f.y, 1.3 * p.s, e) + (calm ? 0 : Math.abs(Math.sin(p.phase)) * .018), cat.z); pitch = -.1 * e; $('jump').classList.remove('ready'); $('jump').style.setProperty('--p', G.taps / CFG.fan.taps);
@@ -407,6 +408,7 @@ $('quit').onclick = askQuit; $('ask-no').onclick = () => { snd.ui(); $('ask').cl
 $('ask').oncancel = (e) => { if ($('ask-yes').disabled) e.preventDefault(); }; $('ask').onclick = (e) => { if (e.target === $('ask') && !$('ask-yes').disabled) $('ask').close(); }; // Esc か、枠の外を押しても続ける
 $('ask').onclose = () => { G.ask = false; snd.duck(false); ui.enabled = G.state === 'play' || G.state === 'held'; };
 addEventListener('keydown', e => { if (e.key === 'Escape' && !e.repeat && !G.ask) { e.preventDefault(); askQuit(); } });
-document.addEventListener('visibilitychange', () => { snd.pause(document.hidden); ui.clear(); });
+document.addEventListener('visibilitychange', () => { snd.pause(document.hidden); ui.clear(); }); for (const n of ['pageshow', 'focus']) addEventListener(n, () => snd.wake());
+for (const n of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, () => snd.unlock(), true); // 主畫面未撳「變貓」都有聲；切換 app 返嚟，掂一掂畫面就有返聲
 setState('title');
 boot().catch(e => { console.error(e); label($('start'), 'no3d'); });

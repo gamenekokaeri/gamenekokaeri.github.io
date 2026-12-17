@@ -20,10 +20,16 @@ async function clip([url, from, to]) { // 剪走頭尾空白，變單聲道，�
 }
 
 export class Sound {
-  constructor() { this.ctx = null; this.muted = false; this.ready = false; this.ear = { x: 0, z: 0, yaw: 0 }; this.tune = new Music(this); this.real = {}; this.clips = Promise.all(Object.entries(CLIPS).map(([k, c]) => clip(c).then(d => { this.real[k] = [d]; }).catch(e => console.warn('sound', k, e)))); }
-  async prepare(rest) { let t = performance.now(); for (const r of synth()) { this.raw = r; if (performance.now() - t > 12) { await rest(); t = performance.now(); } } await Promise.race([this.clips, new Promise(r => setTimeout(r, 4000))]); Object.assign(this.raw, this.real); } // 開場載入時逐段算好
-  unlock() { // 手機一定要喺撳掣之後先開到聲
-    if (this.ctx) { this.ctx.resume?.(); return; } try { const A = window.AudioContext || window.webkitAudioContext; this.init(new A()); this.ambient(); } catch (e) { console.warn(e); this.ctx = null; }
+  constructor() { this.ctx = null; this.muted = false; this.ready = this.loaded = this.doubt = this.dead = false; this.want = null; this.ear = { x: 0, z: 0, yaw: 0 }; this.tune = new Music(this); this.real = {}; this.clips = Promise.all(Object.entries(CLIPS).map(([k, c]) => clip(c).then(d => { this.real[k] = [d]; }).catch(e => console.warn('sound', k, e)))); }
+  async prepare(rest) { let t = performance.now(); for (const r of synth()) { this.raw = r; if (performance.now() - t > 12) { await rest(); t = performance.now(); } } await Promise.race([this.clips, new Promise(r => setTimeout(r, 4000))]); Object.assign(this.raw, this.real); this.loaded = true; } // 開場載入時逐段算好
+  unlock() { // 手機一定要喺撳掣之後先開到聲。每次撳都會叫，順便檢查啲聲係咪仲行緊
+    if (!this.loaded || (this.ctx && !this.dead)) return this.wake(); const old = this.ctx; this.ctx = null; this.dead = this.doubt = false; clearTimeout(this.tune.timer); this.tune.cur = null; old?.close?.().catch(() => { });
+    try { const A = window.AudioContext || window.webkitAudioContext, c = new A(); c.onstatechange = () => { if (c !== this.ctx) return; if (c.state !== 'running') this.doubt = true; else if (this.late) { this.late(); this.late = null; } }; this.init(c); c.resume?.().catch(() => { }); this.ambient(); this.theme(this.want); } catch (e) { console.warn(e); this.ctx = null; } this.wake();
+  }
+  // 切換 app、接電話之後 iPhone 會停咗個 AudioContext：先叫醒佢，0.4 秒後時間仲係唔郁就當佢死咗，下次撳掣開過個新嘅
+  wake() {
+    const c = this.ctx; if (!c || document.hidden) return; if (c.state !== 'running') { this.doubt = true; c.resume?.().catch(() => { }); } if (this.late && c.state === 'running') { this.late(); this.late = null; }
+    if (!this.doubt || this.timer) return; const t = c.currentTime; this.timer = setTimeout(() => { this.timer = 0; if (c !== this.ctx || document.hidden) return; this.dead = c.currentTime === t; this.doubt = this.dead; if (!this.dead && this.late) { this.late(); this.late = null; } }, 400);
   }
   init(c) {
     this.ctx = c; const G = (v, to) => { const g = c.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
@@ -32,10 +38,10 @@ export class Sound {
     this.bus = { sfx: G(1, this.pre), music: G(.62, this.pre), amb: G(1, this.pre) };
     const len = Math.round(c.sampleRate * 1.7), ir = c.createBuffer(2, len, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let y = 0; for (let i = 0; i < len; i++) { const t = i / c.sampleRate; y += ((Math.random() * 2 - 1) - y) * Math.max(.12, .75 - t * .6); d[i] = y * Math.exp(-t / .36) * Math.min(1, t / .012); } }
     this.verb = c.createConvolver(); this.verb.buffer = ir; this.verb.connect(G(.9, this.pre));
-    this.buf = {}; for (const k in this.raw) this.buf[k] = this.raw[k].map(a => { const b = c.createBuffer(1, a.length, SR); b.getChannelData(0).set(a); return b; }); this.raw = null; this.ready = true; this.stage = G(1, this.bus.sfx);
+    if (this.raw) this.buf = {}; for (const k in this.raw || {}) this.buf[k] = this.raw[k].map(a => { const b = c.createBuffer(1, a.length, SR); b.getChannelData(0).set(a); return b; }); this.raw = null; this.ready = true; this.stage = G(1, this.bus.sfx);
   }
   mute(m) { this.muted = m; if (this.ctx) this.out.gain.setTargetAtTime(m ? 0 : 1, this.ctx.currentTime, .05); }
-  pause(p) { if (this.ctx) p ? this.ctx.suspend() : this.ctx.resume(); }
+  pause(p) { const c = this.ctx; if (!c) return; this.doubt = true; if (p) return void c.suspend().catch(() => { }); if (c.state === 'running') c.suspend().then(() => this.wake()).catch(() => { }); else this.wake(); } // 顯示「行緊」但其實冇聲都試過，所以停一停再開
   duck(d) { if (this.ctx) this.pre.gain.setTargetAtTime(d ? .22 : .9, this.ctx.currentTime, .12); } // 彈出確認畫面嗰陣細聲啲
   wet(node, v) { const g = this.ctx.createGain(); g.gain.value = v; node.connect(g).connect(this.verb); }
 
@@ -48,17 +54,16 @@ export class Sound {
     if (x === undefined) return 0; const dx = x - this.ear.x, dz = z - this.ear.z, d = Math.hypot(dx, dz) || 1; return (dx * Math.cos(this.ear.yaw) - dz * Math.sin(this.ear.yaw)) / d * .8 * Math.min(1, d / 1.2);
   }
   hush() { if (!this.ctx) return; const g = this.stage; g.gain.setTargetAtTime(0, this.ctx.currentTime, .12); setTimeout(() => g.disconnect(), 1200); this.stage = this.ctx.createGain(); this.stage.connect(this.bus.sfx); } // 轉場：上一場未播完嘅長音效淡出
-  theme(name) { if (this.ctx) name ? this.tune.play(name, name === 'dusk' ? .6 : .36) : this.tune.stop(1); } // 行街音樂細聲啲，唔好冚住腳步同狗吠
+  theme(name) { this.want = name; if (this.ctx) name ? this.tune.play(name, name === 'dusk' ? .6 : .36) : this.tune.stop(1); } // 行街音樂細聲啲，唔好冚住腳步同狗吠
 
   // ───── 貓 ─────
-  meow(v = 1, kind = 'meow') { this.play(kind, { v: .78 * v, send: .16 }); }
+  meow(v = 1, kind = 'meow', rate = 1) { this.play(kind, { v: .78 * v, rate, send: .16 }); }
   paw(hard) { this.play('paw', { v: hard ? .3 : .2, rate: rand(.9, 1.12), send: .03 }); if (hard === 'metal') this.play('metal', { v: .05, rate: 1.5 }); }
   jump() { this.play('jump', { v: .34, send: .06 }); }
   land(on, hard = 0) { this.play('land', { v: .85 + hard * .4, rate: 1 - hard * .12 }); if (on) this.play(on, { v: { metal: .42, carton: .95, wood: .7 }[on], rate: rand(.94, 1.08), send: .16 }); }
   nest() { this.play('rustle', { v: .6 }); this.play('carton', { v: .5 }); this.play('trill', { v: .6, wait: .45 }); }
   slide() { this.play('slide', { v: .5 }); }
   bump() { this.play('bump', { v: .5 }); }
-  purr() { this.play('purr', { v: .75, send: .02 }); }
   eat(n = 1, heal = false) { // 卡嚓！卡嚓、卡嚓… 嚼嚼，加一串越食越高嘅叮噹聲
     const k = n - 1; this.play('bite', { v: .8, send: .05 }); this.play('bite', { v: .62, rate: 1.1, wait: .15, send: .05 }); this.play('bite', { v: .5, rate: .95, wait: .285, send: .05 }); [.43, .56, .68].forEach((w, i) => this.play('chew', { v: .4 - i * .08, rate: rand(.9, 1.1), wait: w, send: .03 }));
     [[0, .03], [2, .12], [4, .21]].forEach(([i, w], j) => this.play('box86', { v: .2 + j * .05, rate: Math.pow(2, (note(k + i) - 86) / 12), wait: w, exact: true, send: .4, pan: (j - 1) * .3 })); this.play('koto74', { v: .34, rate: Math.pow(2, (note(k) - 74) / 12), wait: .03, exact: true, send: .3 }); if (heal) this.love(.75);
@@ -75,6 +80,7 @@ export class Sound {
   babble(pitch, x, z) { this.play('box74', { v: .07, rate: pitch * rand(.85, 1.2) * .7, pan: this.side(x, z), send: .06, hold: .05, exact: true }); } // 傾偈嘅時候，字一路出一路響
   // ───── 介面 ─────
   ui() { this.play('ui', { v: .72, exact: true }); }
+  swap(i) { if (this.ctx?.state !== 'running') { const t = performance.now(); this.late = () => { if (performance.now() - t < 900) this.swap(i); }; return; } this.play('ui', { v: .5, rate: 1.25, exact: true }); this.play('box74', { v: .3, rate: Math.pow(2, (note(i) - 74) / 12), wait: .03, exact: true, send: .35 }); } // 揀角色：每個人一個音。第一次掃嗰陣未開到聲，等開咗先響
   tick() { this.play('tick', { v: .7, exact: true }); }
   // ───── 大場面 ─────
   run(inst, base, list, out = this.stage) { for (const [m, w, v, hold] of list) this.play(inst, { v, rate: Math.pow(2, (m - base) / 12), wait: w, exact: true, send: .42, pan: Math.sin(m) * .4, out, hold }); } // 一串音 [音高, 幾秒後, 音量]
@@ -97,6 +103,6 @@ export class Sound {
   ambient() {
     const c = this.ctx, n = c.createBuffer(2, c.sampleRate * 4, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = n.getChannelData(ch); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } const s = c.createBufferSource(); s.buffer = n; s.loop = true;
     const layer = (type, f, q, v, slow, depth) => { const b = c.createBiquadFilter(), g = c.createGain(), l = c.createOscillator(), k = c.createGain(); b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = v; l.frequency.value = slow; k.gain.value = v * depth; l.connect(k).connect(g.gain); l.start(); s.connect(b).connect(g).connect(this.bus.amb); }; layer('lowpass', 320, .5, .05, .07, .4); layer('bandpass', 1300, .5, .006, .11, .8); s.start();
-    const cicada = () => { if (c.state === 'running') this.play('cicada', { v: rand(.012, .03), rate: rand(.94, 1.05), pan: rand(-.8, .8), send: .5, out: this.bus.amb }); setTimeout(cicada, rand(5000, 12000)); }; setTimeout(cicada, 2500);
+    const cicada = () => { if (c !== this.ctx) return; if (c.state === 'running') this.play('cicada', { v: rand(.012, .03), rate: rand(.94, 1.05), pan: rand(-.8, .8), send: .5, out: this.bus.amb }); setTimeout(cicada, rand(5000, 12000)); }; setTimeout(cicada, 2500);
   }
 }
