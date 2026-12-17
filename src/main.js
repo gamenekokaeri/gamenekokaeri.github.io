@@ -1,0 +1,168 @@
+import './style.css';
+import * as THREE from 'three';
+import { CFG, DEBUG } from './config.js';
+import { clamp, lerp, smooth, damp, angDiff } from './util.js';
+import { makeAtlas, makeMaterials, SIGN_FONT, SIGN_TEXT } from './textures.js';
+import { makeSky } from './sky.js';
+import { buildCity } from './city.js';
+import { People } from './people.js';
+import { makeCat, makePaws } from './cat.js';
+import { makeIntro, INTRO_LEN } from './intro.js';
+import { Controls } from './controls.js';
+import { Sound } from './audio.js';
+
+const $ = (id) => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const SUN = new THREE.Vector3(-.74, .62, .36).normalize();
+const PAW = '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="6" ry="4.8"/><ellipse cx="4.6" cy="10.5" rx="2.2" ry="2.9"/><ellipse cx="9.2" cy="6" rx="2.3" ry="3.1"/><ellipse cx="14.8" cy="6" rx="2.3" ry="3.1"/><ellipse cx="19.4" cy="10.5" rx="2.2" ry="2.9"/></svg>';
+
+// ───────── 狀態：title → intro → map → descend → play（⇄ peek / faint）→ end ─────────
+const G = { state: 'title', t: 0, time: 0, play: 0, hits: 0, hp: CFG.hp, inv: 0, peeks: CFG.mapPeeks, held: 0, phase: 0, shake: 0, toastT: 0, hintT: 0, stepped: 0 };
+const cat = { x: CFG.start.x, z: CFG.start.z, r: CFG.cat.radius, yaw: CFG.start.yaw, v: 0, w: 0, kx: 0, kz: 0, eye: CFG.cat.eye, lx: 0, ly: 0 };
+const snd = new Sound(), ui = new Controls($('pad'), $('gl'));
+let hemi, mats; let R, scene, cam, sun, city, people, kitty, paws, intro, W = 1, H = 1, pr = 1, fogOn = { near: 24, far: 190 };
+
+async function boot() {
+  R = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' });
+  R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.12; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+  pr = Math.min(devicePixelRatio || 1, CFG.view.maxPixelRatio);
+  intro = makeIntro(R); scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(70, 1, .03, 420); cam.rotation.order = 'YXZ'; scene.add(cam);
+  resize(); addEventListener('resize', resize);
+  await frame(); // 先畀標題畫面出咗先
+  if (!DEBUG) R.setAnimationLoop(loop);
+  await Promise.race([Promise.all([document.fonts.load(`40px ${SIGN_FONT}`, SIGN_TEXT), document.fonts.load('900 40px "Chiron GoRound TC"', '貓貓返屋企')]).catch(() => 0), new Promise(r => setTimeout(r, 3500))]);
+  await frame();
+
+  const sky = makeSky(R, SUN, 0, 512), atlas = makeAtlas(); mats = makeMaterials(atlas, sky); await frame();
+  scene.background = sky; scene.environment = sky; scene.environmentIntensity = .45; scene.fog = new THREE.Fog('#d9907a', fogOn.near, fogOn.far);
+  scene.add(hemi = new THREE.HemisphereLight('#d9cdf0', '#d29a76', 2.35));
+  sun = new THREE.DirectionalLight('#ffb878', 4.3); sun.castShadow = true; sun.shadow.mapSize.setScalar(CFG.view.shadowMap); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; sun.shadow.camera.near = 1; sun.shadow.camera.far = 320; scene.add(sun, sun.target);
+  city = buildCity(scene, mats, atlas); await frame();
+  people = new People(scene, mats, city.colliders, snd);
+  kitty = makeCat({ rimK: .35, cut: 9, dir: -1 }); scene.add(kitty.group); paws = makePaws(); cam.add(paws.group); paws.group.visible = false;
+  resetCat(); shadowAt(0, 0, 80); cam.position.set(0, 60, 0); R.compile(scene, cam); await frame();
+  $('start').disabled = false; $('start').textContent = '變做貓';
+  if (DEBUG) window.__g = { G, cat, city, people, ui, R, scene, cam, THREE, step, render, setState, intro: () => intro, sun, snd };
+  window.__ready = true;
+}
+const frame = () => new Promise(r => DEBUG ? setTimeout(r, 0) : requestAnimationFrame(() => setTimeout(r, 0)));
+
+function resize() {
+  W = innerWidth; H = innerHeight; R.setPixelRatio(pr); R.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix(); intro?.resize(W, H, pr); if (G.state === 'map' || G.state === 'peek') fitMap();
+}
+function resetCat() { const s = CFG.start; Object.assign(cat, { x: s.x, z: s.z, yaw: s.yaw, v: 0, w: 0, kx: 0, kz: 0, eye: CFG.cat.eye }); Object.assign(G, { play: 0, hits: 0, hp: CFG.hp, inv: 0, peeks: CFG.mapPeeks, held: 0, shake: 0, safe: { x: s.x, z: s.z, yaw: s.yaw } }); placeKitty(cat.x, cat.z, cat.yaw); people?.reset(cat.x, cat.z, -Math.sin(cat.yaw), -Math.cos(cat.yaw)); hud(); }
+const placeKitty = (x, z, yaw) => { kitty.group.position.set(x, 0, z); kitty.group.rotation.y = yaw + Math.PI; };
+
+// 陰影範圍跟住鏡頭：地面時細而清晰，俯瞰時覆蓋成個街區
+function shadowAt(x, z, r) { const c = sun.shadow.camera, px = r * 2 / CFG.view.shadowMap * 8; x = Math.round(x / px) * px; z = Math.round(z / px) * px; sun.target.position.set(x, 0, z); sun.position.set(x, 0, z).addScaledVector(SUN, 130); if (c.right !== r) { c.left = c.bottom = -r; c.right = c.top = r; c.updateProjectionMatrix(); sun.shadow.normalBias = r > 40 ? .12 : .03; } }
+
+// ───────── 俯瞰圖 ─────────
+const mapView = { pos: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 30 }, tv = new THREE.Vector3(), look = new THREE.Object3D();
+const CORNERS = [[-39, -63], [40, -63], [-39, 63], [40, 63]];
+function fitMap() { // 自動計高度，令成張地圖啱啱好放晒喺畫面（下面留位畀按鈕）
+  const tilt = .30, top = .80, bot = H > W ? -.52 : -.92, c = mapView; let h = 200, cx = .5, cz = 0; const m = new THREE.PerspectiveCamera(c.fov, W / H, 1, 900);
+  for (let i = 0; i < 12; i++) { m.position.set(cx, h * Math.cos(tilt), cz + h * Math.sin(tilt)); m.lookAt(cx, 0, cz); m.updateMatrixWorld(); let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const [x, z] of CORNERS) { tv.set(x, z < 0 ? 5 : 0, z).project(m); x0 = Math.min(x0, tv.x); x1 = Math.max(x1, tv.x); y0 = Math.min(y0, tv.y); y1 = Math.max(y1, tv.y); } const k = Math.max((x1 - x0) / 1.9, (y1 - y0) / (top - bot)); const u = h * Math.tan(c.fov * Math.PI / 360); cz += ((top + bot) / 2 - (y0 + y1) / 2) * u; cx += (x0 + x1) / 2 * u * W / H; h *= lerp(1, k, .8); }
+  c.pos.copy(m.position); c.q.copy(m.quaternion); if (G.state === 'map' || G.state === 'peek') { cam.position.copy(c.pos); cam.quaternion.copy(c.q); cam.fov = c.fov; lens(h); pins(); }
+}
+function lens(h) { cam.near = clamp(h * .1, .03, 12); cam.far = Math.max(420, h * 2); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); const k = smooth(8, 90, h); scene.fog.near = lerp(fogOn.near, 900, k); scene.fog.far = lerp(fogOn.far, 2400, k); hemi.intensity = lerp(2.35, 3.3, k); mats.asphalt.color.setScalar(lerp(1, 1.75, k)); mats.pave.color.setScalar(lerp(1, 1.6, k)); city.wires.visible = h < 40; }
+function pin(id, x, y, z) { tv.set(x, y, z).project(cam); const px = (tv.x * .5 + .5) * W, b = $(id).querySelector('b'); if (b) { const w = b.offsetWidth / 2 + 8; b.style.marginLeft = `${clamp(px, w, W - w) - px}px`; } $(id).style.transform = `translate(${px}px,${(-tv.y * .5 + .5) * H}px)` + (id.startsWith('tag') ? ' translate(-50%,-50%)' : ''); }
+function pins() { pin('pin-me', cat.x, 0, cat.z); const g = city.info.goal; pin('pin-home', g.gate.x, 0, g.z); for (const l of city.info.landmarks) if (l.id !== 'home') pin('tag-' + l.id, l.p.x, l.p.y, l.p.z); pin('tag-shop', 13, 4, 25); }
+
+// ───────── 狀態切換 ─────────
+function setState(s) {
+  G.state = s; G.t = 0; ui.enabled = s === 'play'; if (s !== 'play') ui.clear();
+  $('title').hidden = s !== 'title'; $('skip').hidden = s !== 'intro'; $('mapui').hidden = s !== 'map' && s !== 'peek'; $('mapcard').hidden = s !== 'map'; $('peekbar').hidden = s !== 'peek'; $('hud').hidden = !['play', 'faint', 'peek'].includes(s); $('pad').hidden = s !== 'play'; $('tools').hidden = s !== 'play'; $('end').hidden = true; $('whiskers').classList.toggle('on', s === 'play');
+  if (s !== 'play') { $('hurt').style.opacity = 0; if (s !== 'faint') $('toast').classList.remove('on'); }
+  if (sun) { sun.shadow.autoUpdate = s !== 'map' && s !== 'peek'; sun.shadow.needsUpdate = true; } // 俯瞰時陰影只畫一次，慳返一半運算
+  paws && (paws.group.visible = s === 'play'); if (s !== 'intro') caption('');
+  if (s === 'intro') { snd.sparkle(); G.cue = 0; }
+  if (s === 'map' || s === 'peek') { kitty.group.visible = s === 'map'; fitMap(); shadowAt(0, 0, 84); }
+  if (s === 'descend') { snd.whoosh(); kitty.group.visible = true; intro?.dispose(); intro = null; }
+  if (s === 'play') { kitty.group.visible = false; cam.fov = baseFov(); lens(.3); }
+  if (s === 'end') { snd.win(); }
+}
+const baseFov = () => W < H ? CFG.view.fovPortrait : CFG.view.fovLandscape;
+const caption = (s) => { const c = $('caption'); c.classList.toggle('on', !!s); if (s) c.textContent = s; };
+const toast = (s, t = 1.6) => { $('toast').textContent = s; $('toast').classList.add('on'); G.toastT = t; };
+const lids = (v) => $('lids').style.setProperty('--c', v);
+function hud() { $('hearts').innerHTML = Array.from({ length: CFG.hp }, (_, i) => i < G.hp ? PAW : PAW.replace('<svg', '<svg class="lost"')).join(''); $('hearts').setAttribute('aria-label', `體力 ${G.hp}`); $('peek').querySelector('span').textContent = G.peeks; $('peek').disabled = !G.peeks; $('peek').setAttribute('aria-label', `望地圖，仲有 ${G.peeks} 次`); }
+const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+// ───────── 每格更新 ─────────
+const CUES = [[.3, '黃昏，你行過神社…'], [2.3, '月光忽然聚埋嚟'], [4.9, ''], [8.3, '咦？我隻手…'], [9.9, '變咗貓爪？！'], [11.2, '']];
+function stepIntro(dt) {
+  if (G.state === 'intro') { const w = intro.update(G.t, G.time, dt); $('white').style.opacity = w * .9; while (G.cue < CUES.length && G.t >= CUES[G.cue][0]) { caption(CUES[G.cue][1]); if (G.cue === 3) snd.meow(); G.cue++; } if (G.t > 6.75 && !G.boom) { G.boom = true; snd.boom(); } const e = INTRO_LEN; lids(smooth(e - .75, e, G.t)); if (G.t >= e) { $('white').style.opacity = 0; setState('map'); G.open = .8; } }
+  else intro?.update(-1, G.time, dt);
+}
+
+const A = new THREE.Vector3(), B = new THREE.Vector3(), Cc = new THREE.Vector3(), q0 = new THREE.Quaternion();
+const KEEP = () => [cat.x + Math.sin(cat.yaw) * .9, cat.z + Math.cos(cat.yaw) * .9, 1.9];
+const DESC = calm ? 3 : 6.4;
+function stepDescend(dt) { // 俯瞰 → 飛落貓背後 → 入到貓眼
+  const t = clamp(G.t / DESC, 0, 1), fx = -Math.sin(cat.yaw), fz = -Math.cos(cat.yaw), a = smooth(0, .72, t), b = smooth(.70, .97, t);
+  const h = Math.exp(lerp(Math.log(mapView.pos.y), Math.log(.62), Math.pow(a, .92))), xz = smooth(0, .42, t), back = lerp(6, 1.25, smooth(.4, .76, t));
+  A.set(lerp(mapView.pos.x, cat.x - fx * back, xz), h, lerp(mapView.pos.z, cat.z - fz * back, xz)); B.set(cat.x, CFG.cat.eye, cat.z); cam.position.lerpVectors(A, B, b);
+  Cc.set(cat.x + fx * lerp(0, 8, b), lerp(.24, .33, b), cat.z + fz * lerp(0, 8, b)); look.position.copy(cam.position); look.up.set(0, 1, 0); tv.copy(cam.position).sub(Cc); look.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(cam.position, Cc, look.up)); q0.slerpQuaternions(mapView.q, look.quaternion, smooth(.12, .5, t)); cam.quaternion.copy(q0);
+  cam.fov = lerp(mapView.fov, baseFov(), smooth(.1, .85, t)); lens(cam.position.y); kitty.group.visible = cam.position.distanceTo(B) > .24; shadowAt(lerp(0, cat.x, smooth(0, .5, t)), lerp(0, cat.z, smooth(0, .5, t)), Math.max(CFG.view.shadowRange, Math.min(84, cam.position.y * .62))); lids(Math.max(0, 1 - Math.abs(t - .955) / .045) * .999);
+  if (t >= 1) { lids(0); setState('play'); cat.lx = cat.ly = 0; if (!G.hint) { G.hint = 1; toast('上下前後行，左右轉身', 4); } } void dt;
+}
+
+function onHit(dx, dz, p) {
+  if (G.inv > 0 || G.state !== 'play') return; G.inv = CFG.invuln; G.hp--; G.hits++; cat.kx = dx * CFG.knock; cat.kz = dz * CFG.knock; cat.v = 0; G.shake = 1; snd.hit(); snd.meow(.8); navigator.vibrate?.(60); hud();
+  toast(p.bike ? '叮叮！單車呀！' : ['哎呀，邊個？', '踩親嘢添？', '啊，有貓！'][G.hits % 3]); if (G.hp <= 0) setState('faint');
+}
+
+function stepPlay(dt) {
+  const c = CFG.cat, f = ui.get('up'), k = ui.get('down'), l = ui.get('left'), r = ui.get('right'); G.play += dt; G.inv = Math.max(0, G.inv - dt);
+  G.held = f ? G.held + dt : 0; const want = f ? lerp(c.walk, c.run, smooth(c.runAfter, c.runAfter + .9, G.held)) : k ? -c.back : 0; cat.v = damp(cat.v, want, c.accel, dt); cat.w = damp(cat.w, (l ? c.turn : 0) - (r ? c.turn : 0), c.turnAccel, dt); cat.yaw += cat.w * dt;
+  const fx = -Math.sin(cat.yaw), fz = -Math.cos(cat.yaw), ox = cat.x, oz = cat.z; cat.x += (fx * cat.v + cat.kx) * dt; cat.z += (fz * cat.v + cat.kz) * dt; cat.kx = damp(cat.kx, 0, 6, dt); cat.kz = damp(cat.kz, 0, 6, dt);
+  people.update(dt, cat, fx, fz, onHit); if (G.state !== 'play') return; const bump = city.colliders.resolve(cat, cat.r, true);
+  const moved = Math.hypot(cat.x - ox, cat.z - oz), sp = moved / Math.max(dt, 1e-4); if (bump && Math.abs(cat.v) > 1.5 && sp < Math.abs(cat.v) * .35) { cat.v *= .4; G.held = 0; if (!(G.bumpT > 0)) { snd.bump(); G.bumpT = .5; } } G.bumpT = (G.bumpT || 0) - dt;
+  G.phase += moved * 9.5; const gait = clamp(sp / 2.2, 0, 1); if (Math.floor(G.phase / Math.PI) !== G.stepped) { G.stepped = Math.floor(G.phase / Math.PI); if (gait > .2) snd.paw(); }
+  // 第一視角鏡頭
+  const under = city.colliders.isCrouch(cat.x, cat.z); cat.eye = damp(cat.eye, under ? c.crouchEye : c.eye, 10, dt); cat.lx = damp(cat.lx, ui.look.x, 10, dt); cat.ly = damp(cat.ly, ui.look.y, 10, dt); G.shake = damp(G.shake, 0, 4, dt); const bob = calm ? 0 : gait, s = calm ? G.shake * .25 : G.shake;
+  cam.position.set(cat.x + Math.cos(cat.yaw) * Math.sin(G.phase / 2) * .006 * bob, cat.eye + Math.abs(Math.sin(G.phase / 2)) * .011 * bob - s * .07, cat.z - Math.sin(cat.yaw) * Math.sin(G.phase / 2) * .006 * bob);
+  cam.rotation.set(.045 + cat.ly * .7 + Math.sin(G.phase) * .004 * bob + Math.sin(G.time * 41) * s * .06, cat.yaw + cat.lx, Math.sin(G.phase / 2) * .006 * bob - cat.w * .012 + Math.sin(G.time * 33) * s * .16); cam.fov = damp(cam.fov, baseFov() + smooth(2.8, 4, sp) * 5, 4, dt); cam.near = .03; cam.updateProjectionMatrix();
+  paws.group.visible = !under && Math.abs(cat.lx) < .2; paws.update(G.phase / 2, gait, dt); $('hurt').style.opacity = clamp(G.inv / CFG.invuln, 0, 1) * .8; shadowAt(cat.x + fx * 9, cat.z + fz * 9, CFG.view.shadowRange); if (G.inv <= 0 && !bump && G.play % 1 < dt) G.safe = { x: cat.x, z: cat.z, yaw: cat.yaw };
+  const g = city.info.goal; if (Math.hypot(cat.x - g.x, cat.z - g.z) < g.r) setState('end'); else if (!G.near && Math.hypot(cat.x - g.x, cat.z - g.z) < 9) { G.near = true; toast('聞到屋企飯香喇！', 2.4); }
+}
+
+function stepPeek(dt) { const T = CFG.peekTime; people.update(dt * .25, { x: cat.x, z: cat.z, r: -9 }, 0, 1, () => { }); $('peekbar').firstElementChild.style.transform = `scaleX(${clamp(1 - G.t / T, 0, 1)})`; pins(); lids(Math.max(1 - G.t / .3, smooth(T - .3, T, G.t), 0)); if (G.t >= T) { setState('play'); G.open = .4; } }
+function stepFaint() { // 體力用晒：縮埋一陣，喺附近安全位置再起步
+  const t = G.t; cam.position.y = lerp(cat.eye, .09, smooth(0, .5, t)); cam.rotation.z = smooth(0, .5, t) * .5; lids(t < 2.1 ? smooth(.4, 1.1, t) : 1); if (t > .9 && !G.slept) { G.slept = true; toast('縮埋一角，抖返啖氣…', 2); }
+  if (t > 2.6) { G.slept = false; G.hp = CFG.hp; G.play += 8; G.inv = 2.5; Object.assign(cat, G.safe, { v: 0, w: 0, kx: 0, kz: 0 }); people.reset(cat.x, cat.z, -Math.sin(cat.yaw), -Math.cos(cat.yaw)); hud(); setState('play'); G.open = .7; }
+}
+function stepEnd(dt) { // 由貓眼拉返出嚟，影住隻貓坐喺門口
+  const g = city.info.goal, t = smooth(0, 3.4, G.t), ex = g.gate.x - g.door.x, ez = g.gate.z - g.door.z, l = Math.hypot(ex, ez), ux = ex / l, uz = ez / l; if (!G.seat) { G.seat = { x: cat.x, z: cat.z, p: cam.position.clone(), q: cam.quaternion.clone(), f: cam.fov }; }
+  const sx = g.door.x + ux * .95, sz = g.door.z + uz * .95, a = lerp(.34, .12, t) + Math.sin(G.time * .2) * .06, d = lerp(1.25, 2.5, t), dx = ux * Math.cos(a) - uz * Math.sin(a), dz = uz * Math.cos(a) + ux * Math.sin(a); placeKitty(sx, sz, Math.atan2(-ux, -uz)); kitty.group.visible = G.t > .5; kitty.update(G.time, dt); lids(Math.max(0, 1 - Math.abs(G.t - .5) / .4));
+  if (G.t > .5) { cam.fov = W < H ? 46 : 34; cam.position.set(sx + dx * d, lerp(.5, .8, t), sz + dz * d); cam.lookAt(sx, lerp(.36, W < H ? .52 : .5, t), sz); cam.updateProjectionMatrix(); } shadowAt(sx, sz, CFG.view.shadowRange); people.update(dt, { x: sx, z: sz, r: .1 }, -dx, -dz, () => { });
+  if (G.t > 1.9 && $('end').hidden) { $('end').hidden = false; snd.meow(); let best = G.play; try { best = Math.min(G.play, +localStorage.getItem('neko-best') || 1e9); localStorage.setItem('neko-best', best); } catch { } $('e-time').textContent = fmt(G.play); $('e-hits').textContent = `${G.hits} 次`; $('e-best').textContent = fmt(best); }
+}
+
+function step(dt) {
+  G.time += dt; G.t += dt; if (G.toastT > 0 && (G.toastT -= dt) <= 0) $('toast').classList.remove('on');
+  if (G.state === 'title' || G.state === 'intro') stepIntro(dt);
+  else {
+    city.update(G.time); if (kitty.group.visible && G.state !== 'end') kitty.update(G.time, dt);
+    if (G.state === 'map') { people.update(dt * .5, { x: cat.x, z: cat.z, r: -9 }, 0, 1, () => { }, KEEP()); cam.position.x = mapView.pos.x + Math.sin(G.time * .4) * .8; pins(); }
+    else if (G.state === 'descend') { people.update(dt * .5, { x: cat.x, z: cat.z, r: -9 }, 0, -1, () => { }, KEEP()); stepDescend(dt); } else if (G.state === 'play') stepPlay(dt); else if (G.state === 'peek') stepPeek(dt); else if (G.state === 'faint') stepFaint(dt); else if (G.state === 'end') stepEnd(dt);
+    if (G.open > 0 && G.state !== 'descend') { G.open -= dt; lids(clamp(G.open * 1.6, 0, 1)); }
+  }
+}
+function render() { const i = (G.state === 'title' || G.state === 'intro') && intro; R.render(i ? intro.scene : scene, i ? intro.cam : cam); }
+
+let last = 0, acc = 0, cnt = 0;
+function loop(now) {
+  const raw = (now - last) / 1000; last = now; if (raw > .5) return; step(Math.min(raw, .05)); render();
+  // 自動降解像度：手機跟唔上就慢慢減，保持流暢
+  if (G.state === 'play') { acc += raw; if (++cnt >= 45) { const ms = acc / cnt * 1000; acc = cnt = 0; if (ms > 24 && pr > 1) { pr = Math.max(1, pr - .2); resize(); } else if (ms > 30 && sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.setScalar(1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } } }
+}
+
+$('start').onclick = () => { snd.unlock(); snd.ui(); setState('intro'); };
+$('skip').onclick = () => { $('white').style.opacity = 0; G.open = .6; setState('map'); };
+$('go').onclick = () => { snd.ui(); setState('descend'); };
+$('peek').onclick = () => { if (G.state !== 'play' || !G.peeks) return; G.peeks--; snd.ui(); hud(); setState('peek'); };
+$('mute').onclick = () => { snd.mute(!snd.muted); $('mute').classList.toggle('m', snd.muted); };
+$('again').onclick = () => { snd.ui(); G.seat = null; G.near = false; kitty.group.position.y = 0; resetCat(); setState('map'); G.open = .6; };
+document.addEventListener('visibilitychange', () => { snd.pause(document.hidden); ui.clear(); });
+setState('title');
+boot().catch(e => { console.error(e); $('start').textContent = '部機開唔到 3D 畫面'; });

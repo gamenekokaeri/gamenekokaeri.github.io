@@ -1,0 +1,134 @@
+import * as THREE from 'three';
+import { CFG } from './config.js';
+import { Builder, col } from './builder.js';
+import { bikeGeo } from './props.js';
+import { ROADS_X, ROADS_Z, CLOSED } from './city.js';
+import { angDiff, clamp, damp } from './util.js';
+import { merge } from './cat.js';
+
+// 路人用 InstancedMesh：每種身體部件一個 draw call，幾十個人都唔會拖慢手機。
+const L1 = .45, L2 = .43, FOOT = .075;
+
+// ───── 部件模型（原點 = 關節，向 -y 伸延）─────
+function limb(r0, r1, len, seg = 10, hem = 0) {
+  const pts = [[r1 * .96, -len]]; if (hem) pts.push([r1 + hem, -len], [r1 + hem * .7, -len + .05]); for (let i = 0; i <= 3; i++) { const t = i / 3; pts.push([r1 + (r0 - r1) * t + Math.sin(t * Math.PI) * r0 * .1, -len + len * (.1 + .9 * t)]); } pts.push([r0 * .86, r0 * .4], [r0 * .5, r0 * .72], [0, r0 * .82]);
+  const g = new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg); g.computeVertexNormals(); return g;
+}
+function shoeUpper() {
+  const g = new THREE.SphereGeometry(1, 14, 8), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = Math.max(0, z); p.setXYZ(i, x * .05 * (1 + .1 * z), Math.max(y, -.2) * (.085 - .048 * f) + .04 - FOOT, z * .142 + .045); }
+  g.computeVertexNormals(); return g;
+}
+function faceGeo() { // 簡單五官：眼、眉、鼻
+  const S = (r, p, s) => { const g = new THREE.SphereGeometry(r, r > .05 ? 14 : 7, r > .05 ? 10 : 5); g.scale(...s); g.translate(...p); return g; }, W = '#ffffff', K = '#1a1210';
+  return merge([[S(.105, [0, 0, 0], [.9, 1.12, 1]), W], ...[-1, 1].flatMap(s => [[S(.0125, [s * .034, .005, .096], [1, 1.25, .5]), K], [S(.016, [s * .035, .032, .0925], [1.1, .22, .5]), '#4a342c'], [S(.02, [s * .094, -.005, 0], [.5, 1, .8]), W]]), [S(.0125, [0, -.022, .104], [.9, 1.1, 1]), '#f2d8cc'], [S(.018, [0, -.056, .092], [1.1, .22, .5]), '#a8574c']]);
+}
+function shoeSole() {
+  const g = new THREE.CylinderGeometry(1, 1, 1, 18), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const z = p.getZ(i); p.setXYZ(i, p.getX(i) * .054 * (1 + .12 * z), (p.getY(i) + .5) * .026 - FOOT, z * .151 + .045); }
+  g.computeVertexNormals(); return g;
+}
+const GEO = () => {
+  const torso = new THREE.CylinderGeometry(.185, .15, .52, 14, 3); torso.scale(1, 1, .62); torso.translate(0, .26, 0);
+  const sh = new THREE.SphereGeometry(.19, 14, 8); sh.scale(1, .42, .62);
+  const pelvis = new THREE.CylinderGeometry(.15, .155, .2, 14); pelvis.scale(1.05, 1, .72);
+  const head = faceGeo();
+  const hair = new THREE.SphereGeometry(.119, 16, 10, 0, Math.PI * 2, 0, Math.PI * .56); hair.scale(.94, 1.1, 1.02); hair.rotateX(-.42);
+  const skirt = new THREE.CylinderGeometry(.16, .27, .46, 18, 1, true); skirt.scale(1, 1, .78); skirt.translate(0, -.2, 0);
+  const bag = new THREE.BoxGeometry(.09, .27, .36); bag.translate(0, -.2, 0);
+  const coat = new THREE.CylinderGeometry(.165, .215, .42, 16, 1, true); coat.scale(1, 1, .74); coat.translate(0, -.16, 0);
+  return { thigh: limb(.088, .066, L1), shin: limb(.068, .056, L2 - .01, 14, .012), bare: limb(.055, .036, L2, 12), shoe: shoeUpper(), sole: shoeSole(), pelvis, torso, sh, head, hair, skirt, coat, arm: limb(.052, .038, .56, 9), hand: new THREE.SphereGeometry(.042, 8, 6), bag };
+};
+const COUNT = { thigh: 2, shin: 2, bare: 2, shoe: 2, sole: 2, arm: 2, hand: 2, pelvis: 1, torso: 1, sh: 1, head: 1, hair: 1, skirt: 1, coat: 1, bag: 1 };
+
+const SKIN = ['#e9b994', '#dca47c', '#f0c8a6', '#c98f68'], HAIR = ['#1d1817', '#2a201c', '#4a3122', '#8a8680', '#6b4226'];
+const pick = (a) => a[Math.floor(Math.random() * a.length)], rnd = (a, b) => a + (b - a) * Math.random();
+const OUTFITS = [
+  () => ({ pants: pick(['#34405c', '#5a5c66', '#33343c', '#6a6258']), top: pick(['#34405c', '#5a5c66', '#f0ede6', '#c7d3e0']), shoe: '#1b1513', sole: '#0f0c0b', bag: '#2b1c14', coat: Math.random() < .5 }),   // 上班族
+  () => ({ pants: pick(['#3c5678', '#6d7f94', '#b79f78', '#50563f']), top: pick(['#c9553b', '#e3c15a', '#6f9e8f', '#e8e2d4', '#7d5a86']), shoe: pick(['#f0ede6', '#c33a2c', '#3566a3', '#e2a52e']), sole: '#f4f0e6' }), // 波鞋友
+  () => ({ skirt: pick(['#27304a', '#7a3542', '#4e5d4a', '#c7a15a']), top: pick(['#f2eee4', '#d9a0a6', '#a9bfca', '#e6cf98']), shoe: pick(['#2a1a14', '#8d3b34', '#e8ddc8']), sole: '#2a1c16', sock: pick(['#f2efe8', '#1f2330', null]), bag: pick(['#b0683c', '#e9dcc3', '#4a2b33']) }), // 裙裝
+];
+
+export class People {
+  constructor(scene, mats, colliders, audio) {
+    this.col = colliders; this.audio = audio; this.list = []; this.group = new THREE.Group(); scene.add(this.group);
+    const n = CFG.people.count + CFG.people.bikes, g = GEO(); this.inst = {};
+    const cloth = new THREE.MeshLambertMaterial({ map: mats.textures.cloth, side: THREE.DoubleSide }), skin = new THREE.MeshLambertMaterial({}), face = new THREE.MeshLambertMaterial({ vertexColors: true }), shoe = new THREE.MeshStandardMaterial({ roughness: .42, envMap: mats.paint.envMap, envMapIntensity: .6 });
+    for (const k in g) { const m = new THREE.InstancedMesh(g[k], ['shoe', 'sole', 'bag'].includes(k) ? shoe : k === 'head' ? face : ['bare', 'hair', 'hand'].includes(k) ? skin : cloth, n * COUNT[k]); m.frustumCulled = false; m.castShadow = !['hair', 'hand', 'sole', 'sh', 'pelvis', 'bag'].includes(k); m.receiveShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, col('#ffffff')); this.inst[k] = m; this.group.add(m); }
+    { const tmp = new THREE.Group(), b = new Builder({ box() {}, circle() {}, crouch: [] }, { uv: {} }); bikeGeo(b, '#3f6fa8'); b.build(tmp, mats); this.bikes = tmp.children.map(m => { const i = new THREE.InstancedMesh(m.geometry, m.material, CFG.people.bikes); i.frustumCulled = false; i.castShadow = true; this.group.add(i); return i; }); }
+    this.edges = [];
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) { if (j < 5 && this.open(i, j, i, j + 1)) this.edges.push([i, j, i, j + 1, ROADS_X[i].shop ? 3 : 1]); if (i < 3) this.edges.push([i, j, i + 1, j, 1]); }
+    this.M = new THREE.Matrix4(); this.R = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.E = new THREE.Euler(); this.V = new THREE.Vector3(); this.S = new THREE.Vector3();
+    for (let i = 0; i < n; i++) this.list.push(this.make(i, i >= CFG.people.count));
+  }
+  open(i, j, i2, j2) { return i !== i2 || !CLOSED.some(c => c[0] === i && Math.min(j, j2) === c[1]); }
+  make(i, bike) {
+    const o = OUTFITS[bike ? 1 : i % 5 < 2 ? 0 : i % 5 < 4 ? 1 : 2](), kid = !bike && i % 9 === 8;
+    const p = { i, bike, o, s: kid ? rnd(.66, .78) : rnd(.93, 1.06), phase: rnd(0, 6), v: bike ? CFG.people.bikeSpeed * rnd(.9, 1.15) : rnd(...CFG.people.speed) * (kid ? 1.15 : 1), aware: Math.random() < CFG.people.awareRatio, x: 0, z: 0, yaw: 0, stuck: 0, side: 0, pause: 0, feet: [{ x: 0, z: 0, swing: false }, { x: 0, z: 0, swing: false }], bell: 0, step: 0 };
+    const set = (k, a, c) => { const m = this.inst[k]; for (let q = 0; q < COUNT[k]; q++) m.setColorAt(i * COUNT[k] + q, col(c)); void a; }, skin = pick(SKIN);
+    set('thigh', 0, o.pants || skin); set('shin', 0, o.pants || skin); set('bare', 0, o.sock || skin); set('shoe', 0, o.shoe); set('sole', 0, o.sole); set('pelvis', 0, o.pants || o.skirt); set('torso', 0, o.top); set('sh', 0, o.top); set('arm', 0, o.top); set('hand', 0, skin); set('head', 0, skin); set('hair', 0, pick(HAIR)); set('skirt', 0, o.skirt || '#000000'); set('coat', 0, o.top); set('bag', 0, o.bag || '#000000');
+    return p;
+  }
+  node(i, j) { return [ROADS_X[i].c, ROADS_Z[j].c]; }
+  width(a) { return a[0] === a[2] ? ROADS_X[a[0]].w : ROADS_Z[a[1]].w; }
+  spawn(p, px, pz, fx, fz, initial) { // 喺玩家附近但視線以外嘅地方出現
+    const { spawnMin, spawnMax } = CFG.people; let best = null, score = -1e9;
+    for (let t = 0; t < 14; t++) {
+      let e; do e = pick(this.edges); while (Math.random() > e[4] / 3); const [ax, az] = this.node(e[0], e[1]), [bx, bz] = this.node(e[2], e[3]), k = rnd(.12, .88), x = ax + (bx - ax) * k, z = az + (bz - az) * k, d = Math.hypot(x - px, z - pz);
+      if (d > spawnMax || d < (initial ? 5 : spawnMin)) continue;
+      const dot = ((x - px) * fx + (z - pz) * fz) / d, s = (initial ? 0 : -dot * 10 + d * .2) + Math.random() * 4; if (s > score) { score = s; best = [e, x, z]; }
+    }
+    if (!best) { p.off = true; return; }
+    p.off = false; const [e, x, z] = best, f = Math.random() < .5; p.e = f ? [e[0], e[1], e[2], e[3]] : [e[2], e[3], e[0], e[1]]; this.lane(p); const d = this.dir(p); p.x = x - d[1] * p.lane; p.z = z + d[0] * p.lane; p.yaw = Math.atan2(d[0], d[1]); p.stuck = 0; p.side = 0;
+  }
+  dir(p) { const [a, b] = this.node(p.e[0], p.e[1]), [c, d] = this.node(p.e[2], p.e[3]), l = Math.hypot(c - a, d - b); return [(c - a) / l, (d - b) / l]; }
+  lane(p) { const m = Math.max(.3, this.width(p.e) / 2 - (p.bike ? 1.7 : 1.35)); p.lane = rnd(-m, m); }
+  next(p) { const [a, b, i, j] = p.e, c = []; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const I = i + di, J = j + dj; if (I < 0 || I > 3 || J < 0 || J > 5 || (I === a && J === b) || !this.open(i, j, I, J)) continue; const st = (I - i === i - a && J - j === j - b) ? 3 : 1; for (let k = 0; k < st; k++) c.push([i, j, I, J]); } p.e = pick(c); this.lane(p); }
+  reset(px, pz, fx, fz) { for (const p of this.list) this.spawn(p, px, pz, fx, fz, true); }
+
+  // cat = {x,z,r}；撞到會 call onHit(dx,dz,person)。avoid = [x,z,r]：過場時唔准人行入嚟
+  update(dt, cat, fx, fz, onHit, avoid) {
+    const L = this.list, tmp = this._t ||= { x: 0, z: 0 };
+    for (const p of L) {
+      if (p.off || Math.hypot(p.x - cat.x, p.z - cat.z) > CFG.people.despawn) { this.spawn(p, cat.x, cat.z, fx, fz); if (p.off) continue; }
+      const [dx, dz] = this.dir(p), [nx, nz] = this.node(p.e[2], p.e[3]), remain = (nx - p.x) * dx + (nz - p.z) * dz;
+      if (remain < Math.abs(p.lane) + .5) { this.next(p); continue; }
+      const ox = -dz, oz = dx, lat = (p.x - nx) * ox + (p.z - nz) * oz, want = clamp((p.lane + p.side - lat) * 1.1, -.8, .8); let hx = dx + ox * want, hz = dz + oz * want, v = p.v;
+      const cx = cat.x - p.x, cz = cat.z - p.z, cd = Math.hypot(cx, cz), ahead = (cx * dx + cz * dz) / (cd || 1);
+      if (p.aware && !p.bike && cd < 2.2 && ahead > .3) { const s = Math.sign(cx * ox + cz * oz) || 1; hx -= ox * s * .9; hz -= oz * s * .9; v *= .6; }
+      if (p.bike && remain < 3) v *= .6;
+      for (const q of L) { if (q === p || q.off) continue; const ax = p.x - q.x, az = p.z - q.z, d = ax * ax + az * az; if (d < .64 && d > 1e-4) { const k = (.8 - Math.sqrt(d)) * 1.6 / Math.sqrt(d); hx += ax * k; hz += az * k; } }
+      const hl = Math.hypot(hx, hz) || 1; hx /= hl; hz /= hl; tmp.x = p.x + hx * v * dt; tmp.z = p.z + hz * v * dt; this.col.resolve(tmp, p.bike ? .34 : .26, false); if (avoid) { const ax = tmp.x - avoid[0], az = tmp.z - avoid[1], d = Math.hypot(ax, az) || 1; if (d < avoid[2]) { tmp.x = avoid[0] + ax / d * avoid[2]; tmp.z = avoid[1] + az / d * avoid[2]; } }
+      const prog = ((tmp.x - p.x) * dx + (tmp.z - p.z) * dz) / (v * dt + 1e-6); if (prog < .35) { p.stuck += dt; if (p.stuck > .12) { p.stuck = 0; const m = this.width(p.e) / 2 - .5; p.side = clamp((lat > 0 ? -1 : 1) * rnd(.9, 2) + lat - p.lane, -m - p.lane, m - p.lane); p.hold = 1.1; } } else p.stuck = Math.max(0, p.stuck - dt * .5);
+      p.hold = Math.max(0, (p.hold || 0) - dt); if (!p.hold) p.side = damp(p.side, 0, 1.2, dt);
+      const mv = Math.hypot(tmp.x - p.x, tmp.z - p.z); p.x = tmp.x; p.z = tmp.z; p.yaw += angDiff(p.yaw, Math.atan2(hx, hz)) * Math.min(1, dt * 6); p.phase += p.bike ? mv * 1.9 : mv / (1.42 * p.s) * Math.PI * 2;
+      if (p.bike) { p.bell -= dt; if (cd < 9 && ahead > .75 && p.bell <= 0) { p.bell = 4; this.audio?.bell(clamp(1 - cd / 10, .2, 1)); } const bx = p.x + Math.sin(p.yaw) * .5, bz = p.z + Math.cos(p.yaw) * .5, ex = cat.x - bx, ez = cat.z - bz, d = Math.hypot(ex, ez); if (d < cat.r + .2) onHit(ex / (d || 1), ez / (d || 1), p); else if (cd < cat.r + .3) onHit(cx / (cd || 1), cz / (cd || 1), p); }
+    }
+    // 逐隻腳計：擺動緊嘅腳會踢到貓，企定嘅腳只會擋路
+    for (const p of L) { if (p.off || p.bike || Math.abs(p.x - cat.x) > 1 || Math.abs(p.z - cat.z) > 1) continue; { const ax = cat.x - p.x, az = cat.z - p.z, d = Math.hypot(ax, az); if (d < cat.r + .13 * p.s) { onHit(ax / (d || 1), az / (d || 1), p); continue; } } // 正正喺行路線上：一定會撞到
+      for (const f of p.feet) { const ax = cat.x - f.x, az = cat.z - f.z, R = cat.r + .1 * p.s, d = Math.hypot(ax, az); if (d < R) { if (f.swing) onHit(ax / (d || 1), az / (d || 1), p); else { cat.x = f.x + ax / (d || 1) * R; cat.z = f.z + az / (d || 1) * R; } } } }
+    this.pose(cat);
+  }
+
+  put(k, idx, R, x, y, z, rx, s = 1, rz = 0) { this.M.compose(this.V.set(x, y, z), this.Q.setFromEuler(this.E.set(rx, 0, rz)), this.S.set(s, s, s)).premultiply(R); this.inst[k].setMatrixAt(idx, this.M); }
+  pose(cat) {
+    const R = this.R; let bi = 0;
+    for (const p of this.list) {
+      const i = p.i, o = p.o; if (p.off) { R.makeScale(0, 0, 0); for (const k in this.inst) for (let q = 0; q < COUNT[k]; q++) this.inst[k].setMatrixAt(i * COUNT[k] + q, R); if (p.bike) { for (const m of this.bikes) m.setMatrixAt(bi, R); bi++; } continue; }
+      R.compose(this.V.set(p.x, 0, p.z), this.Q.setFromEuler(this.E.set(0, p.yaw, 0)), this.S.set(p.s, p.s, p.s));
+      const sn = Math.sin(p.yaw), cs = Math.cos(p.yaw), legs = []; let hip = 0, hz = 0;
+      if (p.bike) { for (const m of this.bikes) m.setMatrixAt(bi, R); bi++; hip = .93; hz = -.22; for (let q = 0; q < 2; q++) { const a = p.phase + q * Math.PI, fy = .34 + Math.sin(a) * .16 + .06 - hip, fz = .02 + Math.cos(a) * .16 - hz - .04, d = Math.min(L1 + L2 - .01, Math.hypot(fy, fz)), base = Math.atan2(fz, -fy), ka = Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1)), kb = Math.acos(clamp((L2 * L2 + d * d - L1 * L1) / (2 * L2 * d), -1, 1)); legs.push([base + ka, ka + kb, 0]); } }
+      else { const A = .24 + p.v * .14; for (let q = 0; q < 2; q++) { const f = p.phase + q * Math.PI, c = Math.cos(f), a = A * Math.sin(f) + .04, k = .07 + .85 * Math.pow(Math.max(0, c), 1.4); legs.push([a, k, c]); hip = Math.max(hip, L1 * Math.cos(a) + L2 * Math.cos(a - k) + FOOT); } }
+      for (let q = 0; q < 2; q++) {
+        const [a, k, c] = legs[q], x = (q ? -1 : 1) * .085, ky = hip - L1 * Math.cos(a), kz = hz + L1 * Math.sin(a), ay = ky - L2 * Math.cos(a - k), az = kz + L2 * Math.sin(a - k), n = i * 2 + q, bare = !!o.skirt;
+        this.put('thigh', n, R, x, hip, hz, -a, 1); this.put('shin', n, R, x, ky, kz, -(a - k), bare ? 0 : 1); this.put('bare', n, R, x, ky, kz, -(a - k), bare ? 1 : 0); const fp = p.bike ? 0 : clamp(-(a - k) * .62 - (a > .1 && c < .3 ? a * .6 : 0), -.5, .8); this.put('shoe', n, R, x, ay, az, fp); this.put('sole', n, R, x, ay, az, fp);
+        const f = p.feet[q]; f.x = p.x + (x * cs + (az + .04) * sn) * p.s; f.z = p.z + (-x * sn + (az + .04) * cs) * p.s; const sw = c > .15; if (f.swing && !sw) { const d = Math.hypot(f.x - cat.x, f.z - cat.z); if (d < 5) this.audio?.step(1 - d / 5); } f.swing = sw;
+        const lean = p.bike ? .42 : .03, ax = (q ? -1 : 1) * .205, sy = hip + .06 + .49 * Math.cos(lean), sz = hz + .49 * Math.sin(lean), aa = p.bike ? 1.12 : -Math.sin(p.phase + q * Math.PI) * (o.bag && q ? .12 : .5); this.put('arm', n, R, ax, sy, sz, -aa, 1, (q ? -1 : 1) * .06); this.put('hand', n, R, ax * 1.12, sy - .58 * Math.cos(aa), sz + .58 * Math.sin(aa), 0);
+        if (q && !p.bike) this.put('bag', i, R, ax * 1.2, sy - .56 * Math.cos(aa), sz + .56 * Math.sin(aa), 0, o.bag ? 1 : 0);
+      }
+      if (p.bike) this.put('bag', i, R, 0, 0, 0, 0, 0);
+      const lean = p.bike ? .42 : .03, T = .06, cl = Math.cos(lean), sl = Math.sin(lean); this.put('pelvis', i, R, 0, hip + .02, hz, 0); this.put('torso', i, R, 0, hip + T, hz, lean); this.put('sh', i, R, 0, hip + T + .52 * cl, hz + .52 * sl, lean); this.put('head', i, R, 0, hip + T + .71 * cl, hz + .71 * sl + .02, 0); this.put('hair', i, R, 0, hip + T + .725 * cl, hz + .71 * sl + .01, 0); this.put('skirt', i, R, 0, hip + .02, hz, 0, o.skirt ? 1 : 0); this.put('coat', i, R, 0, hip + .02, hz, 0, o.coat ? 1 : 0);
+    }
+    for (const k in this.inst) this.inst[k].instanceMatrix.needsUpdate = true; for (const m of this.bikes) m.instanceMatrix.needsUpdate = true;
+  }
+}

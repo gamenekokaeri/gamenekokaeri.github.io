@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>貓貓返屋企</title>
+<meta name="claude:search" content="A first-person 3D browser game for phones: you turn into a cat at dusk, memorise a bird's-eye map of a Japanese neighbourhood, then walk home at 30 cm eye height with four on-screen direction buttons, dodging pedestrians and street clutter. Written in Cantonese, warm sunset look.">
+<meta name="theme-color" content="#2a1830">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@500;700;900&family=Dela+Gothic+One&display=swap">
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="whiskers" aria-hidden="true"><svg viewBox="0 0 120 90"><path d="M2 20Q60 26 116 44M0 46Q60 46 114 54M4 74Q60 66 112 64"/></svg><svg viewBox="0 0 120 90"><path d="M2 20Q60 26 116 44M0 46Q60 46 114 54M4 74Q60 66 112 64"/></svg></div>
+<div id="hurt" aria-hidden="true"></div>
+<div id="white" aria-hidden="true"></div>
+<div id="lids" aria-hidden="true"><i></i><i></i></div>
+
+<section id="title" class="screen">
+  <header><h1><span>貓貓</span><span>返屋企</span></h1><p>放工行過神社，忽然變咗隻貓。</p></header>
+  <button id="start" class="btn" disabled>準備緊條街…</button>
+</section>
+
+<p id="caption" aria-live="polite"></p>
+<button id="skip" class="ghost" hidden>略過</button>
+
+<section id="mapui" class="screen" hidden>
+  <div class="pin" id="pin-me"><b>你喺呢度</b><i></i></div>
+  <div class="pin home" id="pin-home"><b>屋企</b><i></i></div>
+  <div class="tag" id="tag-shrine">神社</div><div class="tag" id="tag-sento">錢湯</div><div class="tag" id="tag-park">公園</div><div class="tag" id="tag-shop">商店街</div>
+  <div class="card" id="mapcard"><p><b>記住點行返屋企。</b>落到地面就冇地圖㗎喇。屋企有<em>紅色屋頂</em>同<em>鯉魚旗</em>。</p><button id="go" class="btn">記住咗，出發</button></div>
+  <p id="peekbar"><span></span></p>
+</section>
+
+<section id="hud" hidden>
+  <div id="hearts" role="img" aria-label="體力"></div>
+  <div id="tools"><button id="peek" class="ghost"><svg viewBox="0 0 24 24"><path d="M9 4 3 6.5v13L9 17l6 3 6-2.5v-13L15 7 9 4Zm0 0v13m6-10v13"/></svg><span></span></button><button id="mute" class="ghost" aria-label="聲音"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6m2.5-8.5a7.5 7.5 0 0 1 0 11"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/></svg></button></div>
+  <p id="toast"></p>
+  <div id="pad" aria-label="方向掣">
+    <button data-k="up" aria-label="前進"><svg viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg></button>
+    <button data-k="left" aria-label="左轉"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+    <button data-k="right" aria-label="右轉"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+    <button data-k="down" aria-label="後退"><svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg></button>
+  </div>
+</section>
+
+<section id="end" class="screen" hidden>
+  <header><h2>返到屋企喇</h2></header>
+  <div class="card"><dl><div><dt>時間</dt><dd id="e-time"></dd></div><div><dt>俾人踢到</dt><dd id="e-hits"></dd></div><div><dt>最快紀錄</dt><dd id="e-best"></dd></div></dl><button id="again" class="btn">再行一次</button></div>
+</section>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

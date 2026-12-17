@@ -1,0 +1,20 @@
+{
+  "name": "neko-kaeri",
+  "version": "0.1.0",
+  "description": "貓貓返屋企 — 第一視角貓咪回家遊戲",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "build:single": "vite build --mode single",
+    "preview": "vite preview --host"
+  },
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "vite": "^7.3.8",
+    "vite-plugin-singlefile": "^2.3.4"
+  },
+  "private": true,
+  "type": "module"
+}
