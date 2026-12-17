@@ -26,6 +26,8 @@ export class Sound {
   whoosh() { this.hiss('bandpass', 520, .6, 2.6, .3, 0, 1.6); }
   ui() { this.tone('triangle', 660, 880, .1, .13); }
   win() { [523, 659, 784, 1047, 784, 1047, 1318].forEach((f, i) => { this.tone('triangle', f, f, .55, .15, i * .14); this.tone('sine', f * 2, f * 2, .4, .05, i * .14); }); }
+  tick() { this.tone('square', 1400, 1100, .03, .07); }
+  lose() { [523, 466, 392, 311].forEach((f, i) => { this.tone('triangle', f, f, .7, .15, i * .32); this.tone('sine', f / 2, f / 2, .7, .1, i * .32); }); }
   ambient() { // 遠處街聲 + 暮蟬
     const c = this.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; s.loop = true; f.type = 'lowpass'; f.frequency.value = 300; g.gain.value = .055; s.connect(f).connect(g).connect(this.out); s.start();
     const cicada = () => { if (c.state === 'running') for (let i = 0; i < 16; i++) this.tone('sine', 3650 + i * 7, 3600 + i * 7, .07, .009 * Math.sin((i + 1) / 17 * Math.PI), i * .1); this.ct = setTimeout(cicada, 6000 + Math.random() * 7000); }; cicada();
