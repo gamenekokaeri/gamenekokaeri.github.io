@@ -14,6 +14,7 @@ export const CFG = {
   },
   hp: 3,
   invuln: 1.8,          // 被踢之後幾耐唔會再受傷
+  startSafe: 3,         // 歩き始めの数秒は蹴られない（通行人も避けて通る）
   knock: 4.2,           // 被踢開嘅初速
   mapPeeks: 3,          // 可以偷望地圖幾多次
   peekTime: 4.5,

@@ -84,6 +84,9 @@ export class People {
   dir(p) { const [a, b] = this.node(p.e[0], p.e[1]), [c, d] = this.node(p.e[2], p.e[3]), l = Math.hypot(c - a, d - b); return [(c - a) / l, (d - b) / l]; }
   lane(p) { const m = Math.max(.3, this.width(p.e) / 2 - (p.bike ? 1.7 : 1.35)); p.lane = rnd(-m, m); }
   next(p) { const [a, b, i, j] = p.e, c = []; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const I = i + di, J = j + dj; if (I < 0 || I > 3 || J < 0 || J > 5 || (I === a && J === b) || !this.open(i, j, I, J)) continue; const st = (I - i === i - a && J - j === j - b) ? 3 : 1; for (let k = 0; k < st; k++) c.push([i, j, I, J]); } p.e = pick(c); this.lane(p); }
+  detour(p, lat, c, r) { // 立入禁止の円に当たったら横へよけて通り、道幅が足りなければ引き返す
+    const m = this.width(p.e) / 2 - .5, s = lat < c ? -1 : 1, t = [c + s * r, c - s * r].find(v => Math.abs(v) <= m); if (t !== undefined) { p.side = t - p.lane; p.hold = 1.5; } else { p.e = [p.e[2], p.e[3], p.e[0], p.e[1]]; this.lane(p); p.side = 0; }
+  }
   reset(px, pz, fx, fz) { for (const p of this.list) this.spawn(p, px, pz, fx, fz, true); }
 
   // cat = {x,z,r}；撞到會 call onHit(dx,dz,person)。avoid = [x,z,r]：過場時唔准人行入嚟
@@ -98,7 +101,7 @@ export class People {
       if (p.aware && !p.bike && cd < 2.2 && ahead > .3) { const s = Math.sign(cx * ox + cz * oz) || 1; hx -= ox * s * .9; hz -= oz * s * .9; v *= .6; }
       if (p.bike && remain < 3) v *= .6;
       for (const q of L) { if (q === p || q.off) continue; const ax = p.x - q.x, az = p.z - q.z, d = ax * ax + az * az; if (d < .64 && d > 1e-4) { const k = (.8 - Math.sqrt(d)) * 1.6 / Math.sqrt(d); hx += ax * k; hz += az * k; } }
-      const hl = Math.hypot(hx, hz) || 1; hx /= hl; hz /= hl; tmp.x = p.x + hx * v * dt; tmp.z = p.z + hz * v * dt; this.col.resolve(tmp, p.bike ? .34 : .26, false); if (avoid) { const ax = tmp.x - avoid[0], az = tmp.z - avoid[1], d = Math.hypot(ax, az) || 1; if (d < avoid[2]) { tmp.x = avoid[0] + ax / d * avoid[2]; tmp.z = avoid[1] + az / d * avoid[2]; } }
+      const hl = Math.hypot(hx, hz) || 1; hx /= hl; hz /= hl; tmp.x = p.x + hx * v * dt; tmp.z = p.z + hz * v * dt; this.col.resolve(tmp, p.bike ? .34 : .26, false); if (avoid) { const ax = tmp.x - avoid[0], az = tmp.z - avoid[1], d = Math.hypot(ax, az) || 1; if (d < avoid[2]) { tmp.x = avoid[0] + ax / d * avoid[2]; tmp.z = avoid[1] + az / d * avoid[2]; if (ax * dx + az * dz < 0) this.detour(p, lat, (avoid[0] - nx) * ox + (avoid[1] - nz) * oz, avoid[2] + .25); } }
       const prog = ((tmp.x - p.x) * dx + (tmp.z - p.z) * dz) / (v * dt + 1e-6); if (prog < .35) { p.stuck += dt; if (p.stuck > .12) { p.stuck = 0; const m = this.width(p.e) / 2 - .5; p.side = clamp((lat > 0 ? -1 : 1) * rnd(.9, 2) + lat - p.lane, -m - p.lane, m - p.lane); p.hold = 1.1; } } else p.stuck = Math.max(0, p.stuck - dt * .5);
       p.hold = Math.max(0, (p.hold || 0) - dt); if (!p.hold) p.side = damp(p.side, 0, 1.2, dt);
       const mv = Math.hypot(tmp.x - p.x, tmp.z - p.z); p.x = tmp.x; p.z = tmp.z; p.yaw += angDiff(p.yaw, Math.atan2(hx, hz)) * Math.min(1, dt * 6); p.phase += p.bike ? mv * 1.9 : mv / (1.42 * p.s) * Math.PI * 2;

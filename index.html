@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>貓貓返屋企</title>
+<script>
+// ゲーム本体（モジュール）を読み込めなかったとき、開始ボタンを「再読み込み」に変える
+addEventListener('error', function (e) {
+  var b = document.getElementById('start'), isScript = e.target && e.target.tagName === 'SCRIPT';
+  if (!b || b.onclick || !(isScript || e instanceof ErrorEvent)) return;
+  b.disabled = false; b.textContent = '載入唔到，撳呢度再試'; b.onclick = function () { location.reload(); };
+}, true);
+</script>
 <meta name="claude:search" content="A first-person 3D browser game for phones: you turn into a cat at dusk, memorise a bird's-eye map of a Japanese neighbourhood, then walk home at 30 cm eye height with four on-screen direction buttons, dodging pedestrians and street clutter. Written in Cantonese, warm sunset look.">
 <meta name="theme-color" content="#2a1830">
 <link rel="preconnect" href="https://fonts.googleapis.com">
