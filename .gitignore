@@ -1,0 +1,9 @@
+# Editor files
+.project
+.settings/
+.vscode/
+
+# Dependencies and build output
+node_modules/
+dist/
+dist-single/
