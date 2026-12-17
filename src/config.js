@@ -18,18 +18,22 @@ export const CFG = {
   },
   // 難易度。dist = 屋企までの道のり（m）、hp = 体力、peeks = 地図を見られる回数、fish = 煮干しの数
   // dogs = 犬の数、dogSpeed = 犬が追う速さ（猫は歩き 2.5、全力 4.0）
+  // fans = 猫好きに声をかけられる回数の上限、carry = そのうち抱っこされる割合（残りはなでられる）
   // limit = 制限時間（秒、0 = なし）、countdown = 残り時間で表示、warn = 残り何秒で色を変えるか、guide = 屋企の肉球が建物ごしに見える
   // people = 近くにいる通行人の数、speed = 歩く速さの倍率、aware = 猫に気づいてよける人の割合
   // stop = 「喵」で通行人が止まる秒数、wait = 次に鳴けるまでの秒数、charm = 反応する人の割合
   levels: {
-    easy: { name: '簡單', limit: 0, countdown: false, warn: 0, guide: true, dist: [90, 120], hp: 5, peeks: 5, fish: 12, dogs: 1, dogSpeed: 2.7, people: 28, speed: .85, aware: .6, stop: 3.5, wait: 6, charm: 1 },
-    normal: { name: '普通', limit: 600, countdown: false, warn: 60, guide: false, dist: [120, 155], hp: 3, peeks: 3, fish: 9, dogs: 2, dogSpeed: 3.4, people: 42, speed: 1, aware: .35, stop: 2.5, wait: 9, charm: .85 },
-    hard: { name: '困難', limit: 300, countdown: true, warn: 30, guide: false, dist: [155, 185], hp: 2, peeks: 1, fish: 6, dogs: 4, dogSpeed: 3.7, people: 56, speed: 1.15, aware: .15, stop: 2, wait: 13, charm: .65 },
+    easy: { name: '簡單', limit: 0, countdown: false, warn: 0, guide: true, dist: [90, 120], hp: 5, peeks: 5, fish: 12, dogs: 1, dogSpeed: 2.7, fans: 3, carry: .2, people: 28, speed: .85, aware: .6, stop: 3.5, wait: 6, charm: 1 },
+    normal: { name: '普通', limit: 600, countdown: false, warn: 60, guide: false, dist: [120, 155], hp: 3, peeks: 3, fish: 9, dogs: 2, dogSpeed: 3.4, fans: 3, carry: .5, people: 42, speed: 1, aware: .35, stop: 2.5, wait: 9, charm: .85 },
+    hard: { name: '困難', limit: 300, countdown: true, warn: 30, guide: false, dist: [155, 185], hp: 2, peeks: 1, fish: 6, dogs: 4, dogSpeed: 3.7, fans: 4, carry: .75, people: 56, speed: 1.15, aware: .15, stop: 2, wait: 13, charm: .65 },
   },
   invuln: 1.8,          // 被踢之後幾耐唔會再受傷
   // see = 猫に気づく距離、wake = 寝ている犬が起きる距離、hear = 「喵」が聞こえる距離、notice = 追い始めるまでの秒数
   // range = なわばりの広さ、guard = 塀の下などで待つ秒数、reach = つかまる距離
   dog: { see: 6, wake: 3, hear: 9, notice: 1.1, range: 14, guard: 4, reach: .42 },
+  // 猫好きの通行人：see = 気づく距離、rate = 1 秒あたりの気づきやすさ、love = 近づき始めるまでの秒数、speed = 近づく速さ、give = あきらめるまでの秒数
+  // reach = 抱き上げる距離、kneel = なでる人がひざをつく距離、pet = なでる秒数、far = 抱っこで運ぶ距離（m）、walk = 抱っこ中の速さ、taps = 抜け出すのに必要な回数、first / rest = 最初と次までの間隔（秒）、call = 「喵」で寄ってくる割合
+  fan: { see: 6, rate: 1, love: 1, speed: 2, give: 4.5, reach: .9, kneel: 1.3, pet: 3, far: 20, walk: 1.5, taps: 5, first: 6, rest: 10, call: .5 },
   meowRange: 5,         // 「喵」が届く距離
   eatRange: 0.4,        // この距離まで近づくと煮干しを食べる
   startSafe: 3,         // 歩き始めの数秒は蹴られない（通行人も避けて通る）

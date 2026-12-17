@@ -26,6 +26,8 @@ export class Sound {
   whoosh() { this.hiss('bandpass', 520, .6, 2.6, .3, 0, 1.6); }
   ui() { this.tone('triangle', 660, 880, .1, .13); }
   win() { [523, 659, 784, 1047, 784, 1047, 1318].forEach((f, i) => { this.tone('triangle', f, f, .55, .15, i * .14); this.tone('sine', f * 2, f * 2, .4, .05, i * .14); }); }
+  love() { [784, 988, 1319].forEach((f, i) => this.tone('sine', f, f, .25, .11, i * .09)); }
+  purr() { for (let i = 0; i < 9; i++) this.tone('triangle', 62, 54, .07, .16, i * .085, .02); }
   tick() { this.tone('square', 1400, 1100, .03, .07); }
   lose() { [523, 466, 392, 311].forEach((f, i) => { this.tone('triangle', f, f, .7, .15, i * .32); this.tone('sine', f / 2, f / 2, .7, .1, i * .32); }); }
   ambient() { // 遠處街聲 + 暮蟬
