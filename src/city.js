@@ -3,37 +3,21 @@ import { Builder } from './builder.js';
 import { Colliders, makeRng } from './util.js';
 import { P, tree, foliage, car } from './props.js';
 
-// ───────── 地圖設定 ─────────
-// 北 = -z，東 = +x。X 路係南北走向，Z 路係東西走向。
-export const ROADS_X = [{ c: -36, w: 5 }, { c: -12, w: 5 }, { c: 13, w: 8, shop: true }, { c: 37, w: 5 }];
-export const ROADS_Z = [{ c: -60, w: 5 }, { c: -36, w: 5.5 }, { c: -12, w: 5 }, { c: 12, w: 6 }, { c: 36, w: 5 }, { c: 60, w: 5 }];
-export const BOUNDS = { x0: -38.5, x1: 39.5, z0: -62.5, z1: 62.5 };
-// 每個街區放啲乜（3 欄 × 5 行，由北到南）
-const BLOCKS = [
-  ['houses', 'mix', 'home'],
-  ['shrine', 'mix', 'houses'],
-  ['houses', 'sento', 'parking'],
-  ['parking', 'mix', 'park'],
-  ['houses', 'mix', 'houses'],
-];
-// 工程封路：路人唔行，貓可以喺欄下面鑽過（[x路, z路由, z路到]）
-export const CLOSED = [[3, 2, 3]];
-
 const WALLS = ['#efe4d0', '#e7d7bd', '#d9c7a8', '#cfd6d4', '#f1ebe0', '#c9b08e', '#b98f6c', '#dfcfc4', '#a7b3ae'];
 const ROOFS = ['#4b5a6b', '#5d5a58', '#58606a', '#6b625a', '#3f5d66', '#4d5f58']; // 紅色留返畀屋企
 const SHOPS = ['ramen', 'fish', 'bread', 'veg', 'cafe', 'drug', 'flower', 'tako', 'books', 'wagashi', 'izakaya', 'clean'];
 const EDGE_HOUSE = ['pots', 'pots', 'bicycle', 'trash', 'bin', 'carton', 'bucket', 'cone', 'openCarton', 'vending', 'crates'];
 const EDGE_SHOP = ['board', 'nobori', 'crates', 'bicycle', 'carton', 'bench', 'pots', 'vending', 'board', 'nobori', 'openCarton'];
 
-export function buildCity(scene, mats, atlas) {
-  const colliders = new Colliders(), b = new Builder(colliders, atlas), rng = makeRng(20261217);
+export function buildCity(scene, mats, atlas, map) { // map = maps.js の地図
+  const { roadsX, roadsZ, closed } = map, NX = roadsX.length - 1, NZ = roadsZ.length - 1, shops = roadsX.filter(r => r.shop); // NX × NZ = 街区の数
+  const colliders = new Colliders(), b = new Builder(colliders, atlas), rng = makeRng(map.seed);
   const wires = [], keepClear = [], info = { landmarks: [], koi: [], goal: null };
 
   // ───── 地面 ─────
-  const { x0: X0, x1: X1, z0: Z0, z1: Z1 } = BOUNDS;
+  const { x0: X0, x1: X1, z0: Z0, z1: Z1 } = map.bounds;
   for (let x = X0 - 12; x < X1 + 12; x += 13) for (let z = Z0 - 12; z < Z1 + 12; z += 13) b.at(x, 0, z, 0, () => b.quad('asphalt', [0, 0, 13, 13, 0, 13, 13, 0, 0, 0, 0, 0], [x / 5, -(z + 13) / 5, (x + 13) / 5, -(z + 13) / 5, (x + 13) / 5, -z / 5, x / 5, -z / 5], '#b9b1ab'));
-  const S = ROADS_X[2];
-  for (let z = Z0; z < Z1; z += 12.5) b.at(S.c, .006, z, 0, () => b.quad('pave', [-4, 0, 12.5, 4, 0, 12.5, 4, 0, 0, -4, 0, 0], [0, -(z + 12.5) / 2.4, 8 / 2.4, -(z + 12.5) / 2.4, 8 / 2.4, -z / 2.4, 0, -z / 2.4], '#e6b898'));
+  for (const S of shops) for (let z = Z0; z < Z1; z += 12.5) b.at(S.c, .006, z, 0, () => b.quad('pave', [-4, 0, 12.5, 4, 0, 12.5, 4, 0, 0, -4, 0, 0], [0, -(z + 12.5) / 2.4, 8 / 2.4, -(z + 12.5) / 2.4, 8 / 2.4, -z / 2.4, 0, -z / 2.4], '#e6b898'));
 
   // ───── 細部零件 ─────
   const win = (x, y, z, w, h, dark) => {
@@ -184,8 +168,8 @@ export function buildCity(scene, mats, atlas) {
 
   // ───── 放街區 ─────
   let si = 0; const nextShop = () => SHOPS[si++ % SHOPS.length];
-  for (let j = 0; j < 5; j++) for (let i = 0; i < 3; i++) {
-    const x0 = ROADS_X[i].c + ROADS_X[i].w / 2, x1 = ROADS_X[i + 1].c - ROADS_X[i + 1].w / 2, z0 = ROADS_Z[j].c + ROADS_Z[j].w / 2, z1 = ROADS_Z[j + 1].c - ROADS_Z[j + 1].w / 2, k = BLOCKS[j][i], W = x1 - x0, D = z1 - z0;
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+    const x0 = roadsX[i].c + roadsX[i].w / 2, x1 = roadsX[i + 1].c - roadsX[i + 1].w / 2, z0 = roadsZ[j].c + roadsZ[j].w / 2, z1 = roadsZ[j + 1].c - roadsZ[j + 1].w / 2, k = map.blocks[j][i], W = x1 - x0, D = z1 - z0;
     // 路緣 + 去水渠
     b.at((x0 + x1) / 2, 0, (z0 + z1) / 2, 0, () => {
       b.box('block', 0, 0, 0, W, .012, D, '#a29c92'); for (const s of [-1, 1]) { b.box('flat', s * (W / 2 + .14), 0, 0, .28, .016, D + .56, '#a09b94'); b.box('flat', 0, 0, s * (D / 2 + .14), W, .016, .28, '#a09b94'); }
@@ -194,7 +178,7 @@ export function buildCity(scene, mats, atlas) {
     if (k === 'shrine') { shrine(x0, x1, z0, z1); continue; }
     if (k === 'park') { park(x0, x1, z0, z1); continue; }
     if (k === 'parking') { parking(x0, x1, z0, z1); continue; }
-    const alley = rng.range(.95, 1.2), d = (W - alley) / 2, H = 'house', sL = ROADS_X[i].shop, sR = ROADS_X[i + 1].shop, three = () => [nextShop(), rng.chance(.3) ? 'shutter' : nextShop(), nextShop()];
+    const alley = rng.range(.95, 1.2), d = (W - alley) / 2, H = 'house', sL = roadsX[i].shop, sR = roadsX[i + 1].shop, three = () => [nextShop(), rng.chance(.3) ? 'shutter' : nextShop(), nextShop()];
     const L = sL ? three() : rng.pick([[H, H], [H, 'apt'], [H, H]]), R = k === 'home' ? ['home', H] : k === 'sento' ? ['sentoB', nextShop()] : sR ? three() : rng.pick([[H, H], ['apt', H], [H, H]]);
     column(x0, z0, z1, d, -1, L); column(x1, z0, z1, d, 1, R);
     // 貓路：屋同屋之間嘅窄巷
@@ -204,26 +188,27 @@ export function buildCity(scene, mats, atlas) {
   // ───── 外圍一圈樓，包住成個街區 ─────
   const ring = (n, f) => { for (let i = 0; i < n; i++) f(i); }, RK = () => rng.pick(['house', 'house', 'apt', 'house']);
   const put = (x, z, ry, w, k) => b.at(x, 0, z, ry, () => k === 'apt' ? apartment(w, 9) : k === 'house' ? house(w, 8.5) : shop(w, 8.5, k));
-  ring(13, (i) => { const w = (Z1 - Z0) / 13, z = Z0 + w * (i + .5); put(X0, z, Math.PI / 2, w, RK()); put(X1, z, -Math.PI / 2, w, RK()); });
-  ring(8, (i) => { const w = (X1 - X0) / 8, x = X0 + w * (i + .5), s = Math.abs(x - 13) < 6; put(x, Z0, 0, w, s ? nextShop() : RK()); put(x, Z1, Math.PI, w, s ? nextShop() : RK()); });
+  const RZ = Math.round((Z1 - Z0) / 9.6), RX = Math.round((X1 - X0) / 9.6); // 1 棟の幅は約 9.6m
+  ring(RZ, (i) => { const w = (Z1 - Z0) / RZ, z = Z0 + w * (i + .5); put(X0, z, Math.PI / 2, w, RK()); put(X1, z, -Math.PI / 2, w, RK()); });
+  ring(RX, (i) => { const w = (X1 - X0) / RX, x = X0 + w * (i + .5), s = shops.some(q => Math.abs(x - q.c) < 6); put(x, Z0, 0, w, s ? nextShop() : RK()); put(x, Z1, Math.PI, w, s ? nextShop() : RK()); });
   colliders.box(X0 - 12, X0 - 2, Z0 - 12, Z1 + 12); colliders.box(X1 + 2, X1 + 12, Z0 - 12, Z1 + 12); colliders.box(X0 - 12, X1 + 12, Z0 - 12, Z0 - 2); colliders.box(X0 - 12, X1 + 12, Z1 + 2, Z1 + 12);
 
   // ───── 電線杆 + 電線 ─────
   const pole = (x, z, sx, lamp) => b.at(x, 0, z, 0, () => { b.cyl('block', 0, 0, 0, .16, .11, 8.6, '#aaa396', { n: 12, ao: true }); b.cyl('flat', 0, .5, 0, .163, .158, 1.1, '#e2b21f', { n: 12 }); for (let i = 0; i < 3; i++) b.cyl('flat', 0, .6 + i * .36, 0, .166, .163, .16, '#26241f', { n: 12 }); b.box('flat', 0, 7.6, 0, 1.7, .09, .09, '#77736a'); b.box('flat', 0, 8.2, 0, 1.3, .09, .09, '#77736a'); b.cyl('flat', sx * .34, 6.2, 0, .22, .22, .75, '#8d9190', { n: 12 }); if (lamp) { b.box('flat', sx * .5, 4.7, 0, 1, .05, .05, '#77736a'); b.box('glow', sx * .95, 4.62, 0, .5, .08, .18, '#fff2cf', { bottom: true }); } b.pic('sign', 'poster' + rng.int(0, 1), 0, 1.65, .165, .25, .34); b.solidC(0, 0, .17); });
   const wire = (a, c, y, off) => { let p = null; for (let i = 0; i <= 10; i++) { const t = i / 10, q = [a[0] + (c[0] - a[0]) * t + off[0], y - Math.sin(t * Math.PI) * .55, a[1] + (c[1] - a[1]) * t + off[1]]; if (p) wires.push(...p, ...q); p = q; } };
-  ROADS_X.forEach((r, i) => { const side = i % 2 ? 1 : -1, x = r.c + side * (r.w / 2 - .34); let prev = null; for (let z = Z0 + 6; z < Z1; z += 17.4) { if (ROADS_Z.some(q => Math.abs(q.c - z) < q.w / 2 + .3)) z += 4; pole(x, z, -side, true); if (prev) for (const o of [-.75, -.3, .3, .75]) wire([x, prev], [x, z], Math.abs(o) > .5 ? 7.7 : 8.3, [o, 0]); prev = z; keepClear.push([x, z, .5]); } });
-  ROADS_Z.forEach((r, i) => { const side = i % 2 ? 1 : -1, z = r.c + side * (r.w / 2 - .34); let prev = null; for (const x of [-30, -17, -5, 6, 20, 31]) { pole(x, z, 0, false); if (prev !== null) for (const o of [-.4, .4]) wire([prev, z], [x, z], 7.2, [0, o]); prev = x; keepClear.push([x, z, .5]); } });
+  roadsX.forEach((r, i) => { const side = i % 2 ? 1 : -1, x = r.c + side * (r.w / 2 - .34); let prev = null; for (let z = Z0 + 6; z < Z1; z += 17.4) { if (roadsZ.some(q => Math.abs(q.c - z) < q.w / 2 + .3)) z += 4; pole(x, z, -side, true); if (prev) for (const o of [-.75, -.3, .3, .75]) wire([x, prev], [x, z], Math.abs(o) > .5 ? 7.7 : 8.3, [o, 0]); prev = z; keepClear.push([x, z, .5]); } });
+  roadsZ.forEach((r, i) => { const side = i % 2 ? 1 : -1, z = r.c + side * (r.w / 2 - .34); let prev = null; for (const x of map.poles) { pole(x, z, 0, false); if (prev !== null) for (const o of [-.4, .4]) wire([prev, z], [x, z], 7.2, [0, o]); prev = x; keepClear.push([x, z, .5]); } });
 
   // ───── 商店街：牌坊 + 燈籠 ─────
-  for (const z of [30.5, -30.5]) b.at(S.c, 0, z, 0, () => { for (const s of [-1, 1]) { b.cyl('paint', s * 3.75, 0, 0, .15, .13, 5.4, '#2f6f5e', { n: 14, ao: true }); b.solidC(s * 3.75, 0, .17); b.ball('glow', s * 3.75, 5.6, 0, .24, '#ffe2a3'); } b.box('paint', 0, 4.3, 0, 7.8, 1.1, .22, '#a52a17', { bottom: true }); for (const r of [0, Math.PI]) b.at(0, 0, 0, r, () => b.pic('signGlow', 'arch', 0, 4.36, .12, 7.5, .98, '#f3e6d2')); b.box('paint', 0, 5.4, 0, 7.9, .1, .4, '#2f6f5e', { bottom: true }); });
-  const LC = ['#f2683c', '#ffd27a', '#f7ecd2', '#e8452a']; for (let z = Z0 + 5, k = 0; z < Z1 - 3; z += 6.2, k++) { if (Math.abs(Math.abs(z) - 30.5) < 1.6) continue; let p = null; for (let i = 0; i <= 8; i++) { const t = i / 8, q = [S.c - 4 + 8 * t, 4.5 - Math.sin(t * Math.PI) * .6, z]; if (p) wires.push(...p, ...q); p = q; if (i > 0 && i < 8) b.at(q[0], q[1], q[2], 0, () => lantern(0, -.2, 0, .13, LC[(i + k) % 4])); } }
+  for (const S of shops) for (const z of map.arches) b.at(S.c, 0, z, 0, () => { for (const s of [-1, 1]) { b.cyl('paint', s * 3.75, 0, 0, .15, .13, 5.4, '#2f6f5e', { n: 14, ao: true }); b.solidC(s * 3.75, 0, .17); b.ball('glow', s * 3.75, 5.6, 0, .24, '#ffe2a3'); } b.box('paint', 0, 4.3, 0, 7.8, 1.1, .22, '#a52a17', { bottom: true }); for (const r of [0, Math.PI]) b.at(0, 0, 0, r, () => b.pic('signGlow', 'arch', 0, 4.36, .12, 7.5, .98, '#f3e6d2')); b.box('paint', 0, 5.4, 0, 7.9, .1, .4, '#2f6f5e', { bottom: true }); });
+  const LC = ['#f2683c', '#ffd27a', '#f7ecd2', '#e8452a']; for (const S of shops) for (let z = Z0 + 5, k = 0; z < Z1 - 3; z += 6.2, k++) { if (map.arches.some(a => Math.abs(z - a) < 1.6)) continue; let p = null; for (let i = 0; i <= 8; i++) { const t = i / 8, q = [S.c - 4 + 8 * t, 4.5 - Math.sin(t * Math.PI) * .6, z]; if (p) wires.push(...p, ...q); p = q; if (i > 0 && i < 8) b.at(q[0], q[1], q[2], 0, () => lantern(0, -.2, 0, .13, LC[(i + k) % 4])); } }
 
   // ───── 路面標記 ─────
-  ROADS_X.forEach((r, i) => ROADS_Z.forEach((q, j) => { if (r.shop) return; const a = j > 0 && rng.chance(.5); if (a) b.at(r.c - r.w * .22, 0, q.c - q.w / 2 - 2.4, Math.PI, () => b.decal('tomare', 0, .012, 0, 1.5, 2.5)); if (a) b.at(r.c - r.w * .22, 0, q.c - q.w / 2 - .7, 0, () => b.box('flat', 0, 0, 0, 2.2, .012, .28, '#dcd8cc')); if (rng.chance(.6)) b.at(r.c + rng.range(-1, 1), 0, q.c + rng.range(4, 9), 0, () => b.decal('manhole', 0, .011, 0, .66, .66)); }));
-  for (const q of ROADS_Z) for (let k = 0; k < 8; k++) b.at(S.c - 3.5 + k, 0, q.c + q.w / 2 + 1.2, 0, () => { if (Math.abs(q.c) < 58) b.box('flat', 0, .006, 0, .5, .006, 2.2, '#e4e0d4'); });
+  roadsX.forEach((r, i) => roadsZ.forEach((q, j) => { if (r.shop) return; const a = j > 0 && rng.chance(.5); if (a) b.at(r.c - r.w * .22, 0, q.c - q.w / 2 - 2.4, Math.PI, () => b.decal('tomare', 0, .012, 0, 1.5, 2.5)); if (a) b.at(r.c - r.w * .22, 0, q.c - q.w / 2 - .7, 0, () => b.box('flat', 0, 0, 0, 2.2, .012, .28, '#dcd8cc')); if (rng.chance(.6)) b.at(r.c + rng.range(-1, 1), 0, q.c + rng.range(4, 9), 0, () => b.decal('manhole', 0, .011, 0, .66, .66)); }));
+  for (const S of shops) for (const q of roadsZ.slice(1, -1)) for (let k = 0; k < 8; k++) b.at(S.c - 3.5 + k, 0, q.c + q.w / 2 + 1.2, 0, () => b.box('flat', 0, .006, 0, .5, .006, 2.2, '#e4e0d4'));
 
   // ───── 沿路雜物 ─────
-  keepClear.push([-36, 50, 3.2]);
+  keepClear.push(...map.clear);
   const clear = (x, z, r) => !keepClear.some(k => (k[0] - x) ** 2 + (k[1] - z) ** 2 < (k[2] + r) ** 2);
   const drop = (name, x, z, ry) => { if (!clear(x, z, .5)) return false; b.at(x, 0, z, ry, () => P[name](b, rng)); keepClear.push([x, z, .65]); return true; };
   const strip = (ax, r, q0, q1, shopSide) => { // 一段路
@@ -232,11 +217,11 @@ export function buildCity(scene, mats, atlas) {
     // 路中心都有雜物，逼玩家左閃右避（一定留一邊俾人行）
     if (rng.chance(.92) && len > 10) { const s = rng.pick([-1, 1]), t0 = rng.range(q0 + 3, q1 - 5), n = rng.int(3, 5); for (let i = 0; i < n; i++) { const o = r.c + s * rng.range(.1, r.w / 2 - 1), t = t0 + i * rng.range(.6, 1.1); drop(rng.pick(['carton', 'cone', 'crates', 'openCarton', 'cone', 'trash']), ax === 'x' ? o : t, ax === 'x' ? t : o, rng() * 6.3); } }
   };
-  ROADS_X.forEach((r, i) => { for (let j = 0; j < 5; j++) { const a = ROADS_Z[j].c + ROADS_Z[j].w / 2, e = ROADS_Z[j + 1].c - ROADS_Z[j + 1].w / 2; if (CLOSED.some(c => c[0] === i && c[1] === j)) { for (const z of [a + .6, e - .6]) for (const o of [-1.3, .75]) b.at(r.c + o, 0, z, 0, () => P.barricade(b)); b.at(r.c - .3, 0, (a + e) / 2, 0, () => { b.box('soil', 0, .005, 0, 2.6, .02, 5, '#8a6a48'); b.geo('soil', new THREE.ConeGeometry(1, .7, 14), .5, .33, -1, '#8a6a48'); b.solidC(.5, -1, .7); }); for (let k = 0; k < 5; k++) drop('cone', r.c + rng.range(-1.7, 1.7), a + 2 + k * 3, 0); continue; } strip('x', r, a, e, r.shop); } });
-  ROADS_Z.forEach((r) => { for (let i = 0; i < 3; i++) strip('z', r, ROADS_X[i].c + ROADS_X[i].w / 2, ROADS_X[i + 1].c - ROADS_X[i + 1].w / 2, false); });
+  roadsX.forEach((r, i) => { for (let j = 0; j < NZ; j++) { const a = roadsZ[j].c + roadsZ[j].w / 2, e = roadsZ[j + 1].c - roadsZ[j + 1].w / 2; if (closed.some(c => c[0] === i && c[1] === j)) { for (const z of [a + .6, e - .6]) for (const o of [-1.3, .75]) b.at(r.c + o, 0, z, 0, () => P.barricade(b)); b.at(r.c - .3, 0, (a + e) / 2, 0, () => { b.box('soil', 0, .005, 0, 2.6, .02, 5, '#8a6a48'); b.geo('soil', new THREE.ConeGeometry(1, .7, 14), .5, .33, -1, '#8a6a48'); b.solidC(.5, -1, .7); }); for (let k = 0; k < 5; k++) drop('cone', r.c + rng.range(-1.7, 1.7), a + 2 + k * 3, 0); continue; } strip('x', r, a, e, r.shop); } });
+  roadsZ.forEach((r) => { for (let i = 0; i < NX; i++) strip('z', r, roadsX[i].c + roadsX[i].w / 2, roadsX[i + 1].c - roadsX[i + 1].w / 2, false); });
   // 路邊泊車（可以鑽車底避開路人）
-  for (const [x, z, ry, c, k] of [[-37.5, 25, 0, '#e9e6de', 'van'], [-10.6, 22, Math.PI, '#3f6a8a', 'sedan'], [-13.5, -24, 0, '#f1eee6', 'van'], [35.6, 21, 0, '#b23a2d', 'sedan'], [38.5, -22, Math.PI, '#e9e6de', 'van'], [-24, 13.9, Math.PI / 2, '#7f9a86', 'van'], [25, -37.7, -Math.PI / 2, '#d9d4c8', 'sedan'], [-22, -34.4, Math.PI / 2, '#2d2f33', 'sedan']]) b.at(x, 0, z, ry, () => car(b, c, k));
-  for (const [x, z] of [[-33.95, 34], [15.9, 8.2], [-14.95, -14.95], [34.2, -38.2]]) b.at(x, 0, z, x < 0 ? Math.PI / 2 : -Math.PI / 2, () => P.postbox(b));
+  for (const [x, z, ry, c, k] of map.cars) b.at(x, 0, z, ry, () => car(b, c, k));
+  for (const [x, z] of map.posts) b.at(x, 0, z, x < 0 ? Math.PI / 2 : -Math.PI / 2, () => P.postbox(b));
 
   // 圍住街區嘅遠處民居：淨係俯瞰時見到，所以只用最簡單嘅盒
   b.at(0, -.06, 0, 0, () => { b.quad('flat', [-260, 0, 320, 260, 0, 320, 260, 0, -320, -260, 0, -320], [0, 0, 1, 0, 1, 1, 0, 1], '#8d8078'); });
@@ -251,5 +236,5 @@ export function buildCity(scene, mats, atlas) {
     const pos = g.attributes.position, uv = g.attributes.uv; for (let k = 0; k < pos.count; k++) uv.setXY(k, (-pos.getX(k) - .1) / L, (Math.atan2(pos.getZ(k), pos.getY(k)) / Math.PI * .5 + .5)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide, emissive: '#553322', emissiveMap: t })); m.position.copy(p); m.castShadow = true; m.userData = { base: pos.array.slice(), L, i }; scene.add(m); return m;
   });
   const update = (time) => { for (const m of koi) { const a = m.geometry.attributes.position, o = m.userData.base; for (let k = 0; k < a.count; k++) { const u = (-o[k * 3] - .1) / m.userData.L; a.setY(k, o[k * 3 + 1] + Math.sin(u * 5 - time * 4 + m.userData.i) * .16 * u); a.setZ(k, o[k * 3 + 2] + Math.sin(u * 4 - time * 3.1 + m.userData.i * 2) * .22 * u); } a.needsUpdate = true; m.geometry.computeVertexNormals(); } };
-  return { colliders, info, stats, update, wires: wireMesh };
+  return { map, colliders, info, stats, update, wires: wireMesh };
 }

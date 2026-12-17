@@ -54,9 +54,6 @@ export const CFG = {
     shadowMap: 2048,
     shadowRange: 17,
   },
-
-  // タイトル画面のあいだの仮の位置。実際の出発点は難易度に合わせて毎回選ぶ（終点は city.js の屋企）
-  start: { x: -36.2, z: 50, yaw: 0 },
 };
 
 export const DEBUG = new URLSearchParams(location.search).has('debug');

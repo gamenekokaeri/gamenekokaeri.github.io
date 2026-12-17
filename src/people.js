@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { CFG } from './config.js';
 import { Builder, col } from './builder.js';
 import { bikeGeo } from './props.js';
-import { ROADS_X, ROADS_Z, CLOSED } from './city.js';
 import { angDiff, clamp, damp } from './util.js';
 import { merge } from './cat.js';
 
@@ -52,7 +51,7 @@ const OUTFITS = [
 function heartTex() { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.beginPath(); x.moveTo(32, 56); x.bezierCurveTo(-8, 30, 8, 4, 32, 20); x.bezierCurveTo(56, 4, 72, 30, 32, 56); x.fillStyle = '#ff6f86'; x.fill(); x.lineWidth = 4; x.strokeStyle = '#fff3dc'; x.stroke(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
 
 export class People {
-  constructor(scene, mats, colliders, audio) {
+  constructor(scene, mats, colliders, audio, map) {
     this.col = colliders; this.audio = audio; this.list = []; this.dogs = []; this.group = new THREE.Group(); scene.add(this.group);
     const n = CFG.people.bikes + Math.max(...Object.values(CFG.levels).map(l => l.people)), g = GEO(); this.inst = {};
     const cloth = new THREE.MeshLambertMaterial({ map: mats.textures.cloth, side: THREE.DoubleSide }), skin = new THREE.MeshLambertMaterial({}), face = new THREE.MeshLambertMaterial({ vertexColors: true }), shoe = new THREE.MeshStandardMaterial({ roughness: .42, envMap: mats.paint.envMap, envMapIntensity: .6 });
@@ -60,14 +59,14 @@ export class People {
     { const tmp = new THREE.Group(), b = new Builder({ box() {}, circle() {}, crouch: [] }, { uv: {} }); bikeGeo(b, '#3f6fa8'); b.build(tmp, mats); this.bikes = tmp.children.map(m => { const i = new THREE.InstancedMesh(m.geometry, m.material, CFG.people.bikes); i.frustumCulled = false; i.castShadow = true; this.group.add(i); return i; }); }
     this.hearts = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)), new THREE.PointsMaterial({ map: heartTex(), size: .34, transparent: true, alphaTest: .05, depthWrite: false })); this.hearts.frustumCulled = false; this.group.add(this.hearts);
     this.edges = [];
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) { if (j < 5 && this.open(i, j, i, j + 1)) this.edges.push([i, j, i, j + 1, ROADS_X[i].shop ? 3 : 1]); if (i < 3) this.edges.push([i, j, i + 1, j, 1]); }
+    const X = map.roadsX, Z = map.roadsZ; this.map = map; for (let i = 0; i < X.length; i++) for (let j = 0; j < Z.length; j++) { if (j < Z.length - 1 && this.open(i, j, i, j + 1)) this.edges.push([i, j, i, j + 1, X[i].shop ? 3 : 1]); if (i < X.length - 1) this.edges.push([i, j, i + 1, j, 1]); }
     this.M = new THREE.Matrix4(); this.R = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.E = new THREE.Euler(); this.V = new THREE.Vector3(); this.S = new THREE.Vector3();
     for (let i = 0; i < n; i++) this.list.push(this.make(i, i < CFG.people.bikes)); this.setLevel(CFG.levels.normal);
   }
   setLevel(l) { // 自転車が先頭、使わない人は末尾なので、描画数を減らすだけで消える
     const n = CFG.people.bikes + l.people; for (const p of this.list) { p.idle = p.i >= n; if (p.idle) p.off = true; p.v = p.v0 * l.speed; p.aware = p.heed < l.aware; } this.fanLeft = l.fans; this.fanWait = CFG.fan.first; this.carry = l.carry; for (const k in this.inst) this.inst[k].count = n * COUNT[k];
   }
-  open(i, j, i2, j2) { return i !== i2 || !CLOSED.some(c => c[0] === i && Math.min(j, j2) === c[1]); }
+  open(i, j, i2, j2) { return i !== i2 || !this.map.closed.some(c => c[0] === i && Math.min(j, j2) === c[1]); }
   make(i, bike) {
     const kid = !bike && i % 9 === 8, o = OUTFITS[bike || kid ? 1 : i % 5 < 2 ? 0 : i % 5 < 4 ? 1 : 2]();
     const p = { i, bike, o, s: kid ? rnd(.66, .78) : rnd(.93, 1.06), phase: rnd(0, 6), v0: bike ? CFG.people.bikeSpeed * rnd(.9, 1.15) : rnd(...CFG.people.speed) * (kid ? 1.15 : 1), heed: Math.random(), x: 0, z: 0, yaw: 0, stuck: 0, side: 0, fan: null, low: 0, hug: 0, pause: 0, calm: 0, still: 0, feet: [{ x: 0, z: 0, swing: false }, { x: 0, z: 0, swing: false }], bell: 0, step: 0 };
@@ -75,8 +74,8 @@ export class People {
     set('thigh', 0, o.pants || skin); set('shin', 0, o.pants || skin); set('bare', 0, o.sock || skin); set('shoe', 0, o.shoe); set('sole', 0, o.sole); set('pelvis', 0, o.pants || o.skirt); set('torso', 0, o.top); set('sh', 0, o.top); set('arm', 0, o.top); set('hand', 0, skin); set('head', 0, skin); set('hair', 0, pick(HAIR)); set('skirt', 0, o.skirt || '#000000'); set('coat', 0, o.top); set('bag', 0, o.bag || '#000000');
     return p;
   }
-  node(i, j) { return [ROADS_X[i].c, ROADS_Z[j].c]; }
-  width(a) { return a[0] === a[2] ? ROADS_X[a[0]].w : ROADS_Z[a[1]].w; }
+  node(i, j) { return [this.map.roadsX[i].c, this.map.roadsZ[j].c]; }
+  width(a) { return a[0] === a[2] ? this.map.roadsX[a[0]].w : this.map.roadsZ[a[1]].w; }
   spawn(p, px, pz, fx, fz, initial) { // 喺玩家附近但視線以外嘅地方出現
     const { spawnMin, spawnMax } = CFG.people; let best = null, score = -1e9;
     for (let t = 0; t < 14; t++) {
@@ -89,7 +88,7 @@ export class People {
   }
   dir(p) { const [a, b] = this.node(p.e[0], p.e[1]), [c, d] = this.node(p.e[2], p.e[3]), l = Math.hypot(c - a, d - b); return [(c - a) / l, (d - b) / l]; }
   lane(p) { const m = Math.max(.3, this.width(p.e) / 2 - (p.bike ? 1.7 : 1.35)); p.lane = rnd(-m, m); }
-  next(p) { const [a, b, i, j] = p.e, c = []; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const I = i + di, J = j + dj; if (I < 0 || I > 3 || J < 0 || J > 5 || (I === a && J === b) || !this.open(i, j, I, J)) continue; const st = (I - i === i - a && J - j === j - b) ? 3 : 1; for (let k = 0; k < st; k++) c.push([i, j, I, J]); } p.e = pick(c); this.lane(p); }
+  next(p) { const [a, b, i, j] = p.e, c = []; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const I = i + di, J = j + dj; if (I < 0 || I >= this.map.roadsX.length || J < 0 || J >= this.map.roadsZ.length || (I === a && J === b) || !this.open(i, j, I, J)) continue; const st = (I - i === i - a && J - j === j - b) ? 3 : 1; for (let k = 0; k < st; k++) c.push([i, j, I, J]); } p.e = pick(c); this.lane(p); }
   detour(p, lat, c, r) { // 立入禁止の円に当たったら横へよけて通り、道幅が足りなければ引き返す
     const m = this.width(p.e) / 2 - .5, s = lat < c ? -1 : 1, t = [c + s * r, c - s * r].find(v => Math.abs(v) <= m); if (t !== undefined) { p.side = t - p.lane; p.hold = 1.5; } else { p.e = [p.e[2], p.e[3], p.e[0], p.e[1]]; this.lane(p); p.side = 0; }
   }

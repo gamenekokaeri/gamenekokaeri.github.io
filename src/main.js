@@ -4,7 +4,8 @@ import { CFG, DEBUG } from './config.js';
 import { clamp, lerp, smooth, damp, angDiff } from './util.js';
 import { makeAtlas, makeMaterials, SIGN_FONT, SIGN_TEXT } from './textures.js';
 import { makeSky } from './sky.js';
-import { buildCity, ROADS_X, ROADS_Z } from './city.js';
+import { buildCity } from './city.js';
+import { MAPS } from './maps.js';
 import { People } from './people.js';
 import { makeCat, makeHuman, makePaws, magicMaterial } from './cat.js';
 import { makeIntro, INTRO_LEN } from './intro.js';
@@ -18,8 +19,8 @@ const SUN = new THREE.Vector3(-.74, .62, .36).normalize();
 const PAW = '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="6" ry="4.8"/><ellipse cx="4.6" cy="10.5" rx="2.2" ry="2.9"/><ellipse cx="9.2" cy="6" rx="2.3" ry="3.1"/><ellipse cx="14.8" cy="6" rx="2.3" ry="3.1"/><ellipse cx="19.4" cy="10.5" rx="2.2" ry="2.9"/></svg>';
 
 // ───────── 狀態：title → intro → map → descend → play（⇄ peek / faint / held）→ end / fail ─────────
-const G = { state: 'title', level: 'normal', start: CFG.start, t: 0, time: 0, play: 0, hits: 0, fish: 0, meow: 0, wave: 9, hp: 0, inv: 0, hurt: 0, peeks: 0, held: 0, phase: 0, shake: 0, toastT: 0, hintT: 0, stepped: 0 };
-const cat = { x: CFG.start.x, y: 0, z: CFG.start.z, wall: null, jump: null, r: CFG.cat.radius, yaw: CFG.start.yaw, v: 0, w: 0, kx: 0, kz: 0, eye: CFG.cat.eye, lx: 0, ly: 0 };
+const G = { state: 'title', level: 'normal', start: MAPS.normal.start, t: 0, time: 0, play: 0, hits: 0, fish: 0, meow: 0, wave: 9, hp: 0, inv: 0, hurt: 0, peeks: 0, held: 0, phase: 0, shake: 0, toastT: 0, hintT: 0, stepped: 0 };
+const cat = { x: G.start.x, y: 0, z: G.start.z, wall: null, jump: null, r: CFG.cat.radius, yaw: G.start.yaw, v: 0, w: 0, kx: 0, kz: 0, eye: CFG.cat.eye, lx: 0, ly: 0 };
 const snd = new Sound(), ui = new Controls($('pad'), $('gl'));
 let hemi, mats; let R, scene, cam, sun, city, people, fish, dogs, wave, mark, hero, kitty, paws, intro, W = 1, H = 1, pr = 1, fogOn = { near: 24, far: 190 };
 
@@ -38,8 +39,8 @@ async function boot() {
   scene.background = sky; scene.environment = sky; scene.environmentIntensity = .45; scene.fog = new THREE.Fog('#d9907a', fogOn.near, fogOn.far);
   scene.add(hemi = new THREE.HemisphereLight('#d9cdf0', '#d29a76', 2.35));
   sun = new THREE.DirectionalLight('#ffb878', 4.3); sun.castShadow = true; sun.shadow.mapSize.setScalar(CFG.view.shadowMap); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; sun.shadow.camera.near = 1; sun.shadow.camera.far = 320; scene.add(sun, sun.target);
-  city = buildCity(scene, mats, atlas); await frame();
-  people = new People(scene, mats, city.colliders, snd); people.home = city.info.goal; people.onLove = () => { snd.love(); toast('「好可愛呀！」', 1.8); }; people.onGrab = grab; fish = new Fish(scene, city.colliders); wave = makeWave(); mark = makeMark(); scene.add(wave, mark); await frame();
+  city = buildCity(scene, mats, atlas, MAPS.normal); await frame();
+  people = new People(scene, mats, city.colliders, snd, city.map); people.home = city.info.goal; people.onLove = () => { snd.love(); toast('「好可愛呀！」', 1.8); }; people.onGrab = grab; fish = new Fish(scene, city.colliders, city.map); wave = makeWave(); mark = makeMark(); scene.add(wave, mark); await frame();
   dogs = new Dogs(scene, city.colliders, snd); await frame();
   kitty = makeCat({ rimK: .35, cut: 9, dir: -1 }); scene.add(kitty.group); paws = makePaws(); cam.add(paws.group); paws.group.visible = false; paws.spread = pawSpread();
   hero = makeHero(); scene.add(hero.group); await frame(); intro?.prepare(who === 'm' ? 'f' : 'm'); await frame();
@@ -73,17 +74,18 @@ const swapWho = (dir) => { if (G.state !== 'title' || !intro) return; snd.ui(); 
 
 // ───────── 出発点：難易度の距離に合う道の上から、障害物のない場所を選ぶ ─────────
 function startSpots() {
-  const g = city.info.goal.gate, hx = ROADS_X[3].c, [d0, d1] = lv().dist, all = [], free = (x, z, r) => !city.colliders.resolve({ x, z }, r, true) && !city.colliders.isCrouch(x, z);
+  const { roadsX, roadsZ } = city.map, g = city.info.goal.gate, hi = roadsX.reduce((a, r, i) => Math.abs(r.c - g.x) < Math.abs(roadsX[a].c - g.x) ? i : a, 0), hx = roadsX[hi].c, // hi = 屋企の前の道
+    [d0, d1] = lv().dist, all = [], free = (x, z, r) => !city.colliders.resolve({ x, z }, r, true) && !city.colliders.isCrouch(x, z);
   const add = (x, z, ax, dist) => { // ax = 道の向き（南北 = 0、東西 = 1）
     if (dist < d0 || dist > d1 || Math.hypot(x - G.start.x, z - G.start.z) < 15) return;
     for (const o of [0, .7, -.7, 1.3, -1.3]) { const X = x + (ax ? 0 : o), Z = z + (ax ? o : 0); if (!free(X, Z, .45)) continue; const n = all.length; for (const s of [0, 1]) { const yaw = (ax ? Math.PI / 2 : 0) + s * Math.PI, fx = -Math.sin(yaw), fz = -Math.cos(yaw); if ([-2.4, -1.6, -.8, .8, 1.6, 2.4, 3.2].every(k => free(X + fx * k, Z + fz * k, .25))) all.push({ x: X, z: Z, yaw }); } if (all.length > n) return; }
   };
   const along = (a, b, f) => { for (let v = a + 5; v < b - 5; v += 1.5) f(v); };
-  ROADS_X.forEach((r, i) => { for (let j = 0; j < 5; j++) along(ROADS_Z[j].c, ROADS_Z[j + 1].c, z => add(r.c, z, 0, i === 3 ? Math.abs(z - g.z) : hx - r.c + Math.min(...ROADS_Z.map(q => Math.abs(q.c - z) + Math.abs(q.c - g.z))))); });
-  ROADS_Z.forEach(q => { for (let i = 0; i < 3; i++) along(ROADS_X[i].c, ROADS_X[i + 1].c, x => add(x, q.c, 1, hx - x + Math.abs(q.c - g.z))); });
+  roadsX.forEach((r, i) => { for (let j = 0; j < roadsZ.length - 1; j++) along(roadsZ[j].c, roadsZ[j + 1].c, z => add(r.c, z, 0, i === hi ? Math.abs(z - g.z) : Math.abs(hx - r.c) + Math.min(...roadsZ.map(q => Math.abs(q.c - z) + Math.abs(q.c - g.z))))); });
+  roadsZ.forEach(q => { for (let i = 0; i < roadsX.length - 1; i++) along(roadsX[i].c, roadsX[i + 1].c, x => add(x, q.c, 1, Math.abs(hx - x) + Math.abs(q.c - g.z))); });
   return all;
 }
-const pickStart = () => { const a = startSpots(); return a[Math.floor(Math.random() * a.length)] || CFG.start; };
+const pickStart = () => { const a = startSpots(); return a[Math.floor(Math.random() * a.length)] || city.map.start; };
 function newGame() { G.level = pick; people.setLevel(lv()); G.start = pickStart(); resetCat(); fish.place(lv().fish, G.start, city.info.goal); fish.update(G.time); dogs.place(lv().dogs, G.start, city.info.goal, fish.spots.road, fish.route(G.start, city.info.goal)); people.dogs = dogs.list; }
 function resetCat() { const s = G.start; Object.assign(cat, { x: s.x, y: 0, z: s.z, wall: null, jump: null, yaw: s.yaw, v: 0, w: 0, kx: 0, kz: 0, eye: CFG.cat.eye }); Object.assign(G, { play: 0, hits: 0, fish: 0, meow: 0, wave: 9, hp: lv().hp, inv: 0, hurt: 0, peeks: lv().peeks, held: 0, shake: 0, told: false, safe: { x: s.x, z: s.z, yaw: s.yaw } }); clock(); placeKitty(cat.x, cat.z, cat.yaw); people?.reset(cat.x, cat.z, -Math.sin(cat.yaw), -Math.cos(cat.yaw)); hud(); }
 const placeKitty = (x, z, yaw) => { kitty.group.position.set(x, 0, z); kitty.group.rotation.y = yaw + Math.PI; };
@@ -93,15 +95,15 @@ function shadowAt(x, z, r) { const c = sun.shadow.camera, px = r * 2 / CFG.view.
 
 // ───────── 俯瞰圖 ─────────
 const mapView = { pos: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 30 }, tv = new THREE.Vector3(), look = new THREE.Object3D();
-const CORNERS = [[-39, -63], [40, -63], [-39, 63], [40, 63]];
 function fitMap() { // 自動計高度，令成張地圖啱啱好放晒喺畫面（下面留位畀按鈕）
-  const tilt = .30, top = .80, bot = H > W ? -.52 : -.92, c = mapView; let h = 200, cx = .5, cz = 0; const m = new THREE.PerspectiveCamera(c.fov, W / H, 1, 900);
-  for (let i = 0; i < 12; i++) { m.position.set(cx, h * Math.cos(tilt), cz + h * Math.sin(tilt)); m.lookAt(cx, 0, cz); m.updateMatrixWorld(); let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const [x, z] of CORNERS) { tv.set(x, z < 0 ? 5 : 0, z).project(m); x0 = Math.min(x0, tv.x); x1 = Math.max(x1, tv.x); y0 = Math.min(y0, tv.y); y1 = Math.max(y1, tv.y); } const k = Math.max((x1 - x0) / 1.9, (y1 - y0) / (top - bot)); const u = h * Math.tan(c.fov * Math.PI / 360); cz += ((top + bot) / 2 - (y0 + y1) / 2) * u; cx += (x0 + x1) / 2 * u * W / H; h *= lerp(1, k, .8); }
+  const { x0: L, x1: E, z0: N, z1: S } = city.map.bounds, corners = [[L - .5, N - .5], [E + .5, N - .5], [L - .5, S + .5], [E + .5, S + .5]]; // 地図の四すみ
+  const tilt = .30, top = .80, bot = H > W ? -.52 : -.92, c = mapView; let h = 200, cx = (L + E) / 2, cz = (N + S) / 2; const m = new THREE.PerspectiveCamera(c.fov, W / H, 1, 900);
+  for (let i = 0; i < 12; i++) { m.position.set(cx, h * Math.cos(tilt), cz + h * Math.sin(tilt)); m.lookAt(cx, 0, cz); m.updateMatrixWorld(); let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const [x, z] of corners) { tv.set(x, z < (N + S) / 2 ? 5 : 0, z).project(m); x0 = Math.min(x0, tv.x); x1 = Math.max(x1, tv.x); y0 = Math.min(y0, tv.y); y1 = Math.max(y1, tv.y); } const k = Math.max((x1 - x0) / 1.9, (y1 - y0) / (top - bot)); const u = h * Math.tan(c.fov * Math.PI / 360); cz += ((top + bot) / 2 - (y0 + y1) / 2) * u; cx += (x0 + x1) / 2 * u * W / H; h *= lerp(1, k, .8); }
   c.pos.copy(m.position); c.q.copy(m.quaternion); if (G.state === 'map' || G.state === 'peek') { cam.position.copy(c.pos); cam.quaternion.copy(c.q); cam.fov = c.fov; lens(h); pins(); }
 }
 function lens(h) { cam.near = clamp(h * .1, .03, 12); cam.far = Math.max(420, h * 2); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); const k = smooth(8, 90, h); scene.fog.near = lerp(fogOn.near, 900, k); scene.fog.far = lerp(fogOn.far, 2400, k); hemi.intensity = lerp(2.35, 3.3, k); mats.asphalt.color.setScalar(lerp(1, 1.75, k)); mats.pave.color.setScalar(lerp(1, 1.6, k)); city.wires.visible = h < 40; }
 function pin(id, x, y, z) { tv.set(x, y, z).project(cam); const px = (tv.x * .5 + .5) * W, b = $(id).querySelector('b'); if (b) { const w = b.offsetWidth / 2 + 8; b.style.marginLeft = `${clamp(px, w, W - w) - px}px`; } $(id).style.transform = `translate(${px}px,${(-tv.y * .5 + .5) * H}px)` + (id.startsWith('tag') ? ' translate(-50%,-50%)' : ''); }
-function pins() { pin('pin-me', cat.x, 0, cat.z); const g = city.info.goal; pin('pin-home', g.gate.x, 0, g.z); for (const l of city.info.landmarks) if (l.id !== 'home') pin('tag-' + l.id, l.p.x, l.p.y, l.p.z); pin('tag-shop', 13, 4, -24); }
+function pins() { pin('pin-me', cat.x, 0, cat.z); const g = city.info.goal; pin('pin-home', g.gate.x, 0, g.z); for (const l of city.info.landmarks) if (l.id !== 'home') pin('tag-' + l.id, l.p.x, l.p.y, l.p.z); const [x, z] = city.map.shopTag; pin('tag-shop', x, 4, z); }
 
 // ───────── 狀態切換 ─────────
 function setState(s) {
@@ -112,7 +114,7 @@ function setState(s) {
   if (fish) fish.group.visible = s !== 'map' && s !== 'peek'; if (dogs) dogs.group.visible = fish.group.visible; $('dogmark').hidden = true; $('faint').hidden = s !== 'faint'; // 地図には出さない
   paws && (paws.group.visible = s === 'play'); if (s !== 'intro') caption('');
   if (s === 'intro') { snd.sparkle(); G.cue = 0; }
-  if (s === 'map' || s === 'peek') { kitty.group.visible = s === 'map'; fitMap(); shadowAt(0, 0, 84); }
+  if (s === 'map' || s === 'peek') { kitty.group.visible = s === 'map'; fitMap(); shadowAt(0, 0, city.map.shadow); }
   if (s === 'descend') { snd.whoosh(); kitty.group.visible = true; intro?.dispose(); intro = null; }
   if (s === 'play') { kitty.group.visible = false; cam.fov = baseFov(); lens(.3); }
   if (s === 'map') $('rule').innerHTML = `<em>食夠 ${lv().need} 條魚乾</em>先變得返人。` + (!lv().limit ? '跟住貓掌行就搵到屋企。' : lv().countdown ? `限時 ${lv().limit / 60} 分鐘！` : `限時 ${lv().limit / 60} 分鐘。`);
@@ -165,7 +167,7 @@ function stepDescend(dt) { // 俯瞰 → 飛落貓背後 → 入到貓眼
   const h = Math.exp(lerp(Math.log(mapView.pos.y), Math.log(.62), Math.pow(a, .92))), xz = smooth(0, .42, t), back = lerp(6, 1.25, smooth(.4, .76, t));
   A.set(lerp(mapView.pos.x, cat.x - fx * back, xz), h, lerp(mapView.pos.z, cat.z - fz * back, xz)); B.set(cat.x, CFG.cat.eye, cat.z); cam.position.lerpVectors(A, B, b);
   Cc.set(cat.x + fx * lerp(0, 8, b), lerp(.24, .33, b), cat.z + fz * lerp(0, 8, b)); look.position.copy(cam.position); look.up.set(0, 1, 0); tv.copy(cam.position).sub(Cc); look.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(cam.position, Cc, look.up)); q0.slerpQuaternions(mapView.q, look.quaternion, smooth(.12, .5, t)); cam.quaternion.copy(q0);
-  cam.fov = lerp(mapView.fov, baseFov(), smooth(.1, .85, t)); lens(cam.position.y); kitty.group.visible = cam.position.distanceTo(B) > .24; shadowAt(lerp(0, cat.x, smooth(0, .5, t)), lerp(0, cat.z, smooth(0, .5, t)), Math.max(CFG.view.shadowRange, Math.min(84, cam.position.y * .62))); lids(Math.max(0, 1 - Math.abs(t - .955) / .045) * .999);
+  cam.fov = lerp(mapView.fov, baseFov(), smooth(.1, .85, t)); lens(cam.position.y); kitty.group.visible = cam.position.distanceTo(B) > .24; shadowAt(lerp(0, cat.x, smooth(0, .5, t)), lerp(0, cat.z, smooth(0, .5, t)), Math.max(CFG.view.shadowRange, Math.min(city.map.shadow, cam.position.y * .62))); lids(Math.max(0, 1 - Math.abs(t - .955) / .045) * .999);
   if (t >= 1) { lids(0); setState('play'); G.inv = CFG.startSafe; cat.lx = cat.ly = 0; if (!G.hint) { G.hint = 1; toast('上下前後行，左右轉身', 4); } } void dt;
 }
 
@@ -191,7 +193,7 @@ function leapOnto(to, fx, fz) { // 乗ったら塀に沿って向きをそろえ
 }
 function jumpTarget() { // ボタンを押したときの行き先（なければ null）
   const fx = -Math.sin(cat.yaw), fz = -Math.cos(cat.yaw), col = city.colliders; if (cat.jump) return null; if (!cat.wall) return cat.y ? null : col.findWall(cat.x, cat.z, fx, fz, CFG.cat.jumpRange);
-  const [ux, uz] = AXES(cat.wall), side = fx * uz + fz * ux, road = (s) => Math.min(...ROADS_X.map(r => Math.abs(cat.x + uz * s - r.c) - r.w / 2), ...ROADS_Z.map(r => Math.abs(cat.z + ux * s - r.c) - r.w / 2)); // 横を向いていればその側、そうでなければ道のある側へ降りる
+  const [ux, uz] = AXES(cat.wall), side = fx * uz + fz * ux, road = (s) => Math.min(...city.map.roadsX.map(r => Math.abs(cat.x + uz * s - r.c) - r.w / 2), ...city.map.roadsZ.map(r => Math.abs(cat.z + ux * s - r.c) - r.w / 2)); // 横を向いていればその側、そうでなければ道のある側へ降りる
   const s = Math.abs(side) > .5 ? Math.sign(side) : road(1) < road(-1) ? 1 : -1; return col.findGround(cat.x, cat.z, uz * s, ux * s) || col.findGround(cat.x, cat.z, -uz * s, -ux * s);
 }
 function jump() { if (G.state === 'held') return struggle(); if (G.state !== 'play') return; const to = jumpTarget(); if (!to) return; if (to.wall) leapOnto(to, -Math.sin(cat.yaw), -Math.cos(cat.yaw)); else leap(to); }
