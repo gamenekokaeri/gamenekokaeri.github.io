@@ -52,16 +52,18 @@ function heartTex() { const c = document.createElement('canvas'); c.width = c.he
 
 export class People {
   constructor(scene, mats, colliders, audio, map) {
-    this.col = colliders; this.audio = audio; this.list = []; this.dogs = []; this.group = new THREE.Group(); scene.add(this.group);
+    this.audio = audio; this.list = []; this.dogs = []; this.group = new THREE.Group(); scene.add(this.group);
     const n = CFG.people.bikes + Math.max(...Object.values(CFG.levels).map(l => l.people)), g = GEO(); this.inst = {};
     const cloth = new THREE.MeshLambertMaterial({ map: mats.textures.cloth, side: THREE.DoubleSide }), skin = new THREE.MeshLambertMaterial({}), face = new THREE.MeshLambertMaterial({ vertexColors: true }), shoe = new THREE.MeshStandardMaterial({ roughness: .42, envMap: mats.paint.envMap, envMapIntensity: .6 });
     for (const k in g) { const m = new THREE.InstancedMesh(g[k], ['shoe', 'sole', 'bag'].includes(k) ? shoe : k === 'head' ? face : ['bare', 'hair', 'hand'].includes(k) ? skin : cloth, n * COUNT[k]); m.frustumCulled = false; m.castShadow = !['hair', 'hand', 'sole', 'sh', 'pelvis', 'bag'].includes(k); m.receiveShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, col('#ffffff')); this.inst[k] = m; this.group.add(m); }
     { const tmp = new THREE.Group(), b = new Builder({ box() {}, circle() {}, crouch: [] }, { uv: {} }); bikeGeo(b, '#3f6fa8'); b.build(tmp, mats); this.bikes = tmp.children.map(m => { const i = new THREE.InstancedMesh(m.geometry, m.material, CFG.people.bikes); i.frustumCulled = false; i.castShadow = true; this.group.add(i); return i; }); }
     this.hearts = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)), new THREE.PointsMaterial({ map: heartTex(), size: .34, transparent: true, alphaTest: .05, depthWrite: false })); this.hearts.frustumCulled = false; this.group.add(this.hearts);
-    this.edges = [];
-    const X = map.roadsX, Z = map.roadsZ; this.map = map; for (let i = 0; i < X.length; i++) for (let j = 0; j < Z.length; j++) { if (j < Z.length - 1 && this.open(i, j, i, j + 1)) this.edges.push([i, j, i, j + 1, X[i].shop ? 3 : 1]); if (i < X.length - 1) this.edges.push([i, j, i + 1, j, 1]); }
+    this.setMap(map, colliders);
     this.M = new THREE.Matrix4(); this.R = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.E = new THREE.Euler(); this.V = new THREE.Vector3(); this.S = new THREE.Vector3();
     for (let i = 0; i < n; i++) this.list.push(this.make(i, i < CFG.people.bikes)); this.setLevel(CFG.levels.normal);
+  }
+  setMap(map, colliders) { // 歩く道のつながりを作る
+    const X = map.roadsX, Z = map.roadsZ; this.map = map; this.col = colliders; this.edges = []; for (let i = 0; i < X.length; i++) for (let j = 0; j < Z.length; j++) { if (j < Z.length - 1 && this.open(i, j, i, j + 1)) this.edges.push([i, j, i, j + 1, X[i].shop ? 3 : 1]); if (i < X.length - 1) this.edges.push([i, j, i + 1, j, 1]); }
   }
   setLevel(l) { // 自転車が先頭、使わない人は末尾なので、描画数を減らすだけで消える
     const n = CFG.people.bikes + l.people; for (const p of this.list) { p.idle = p.i >= n; if (p.idle) p.off = true; p.v = p.v0 * l.speed; p.aware = p.heed < l.aware; } this.fanLeft = l.fans; this.fanWait = CFG.fan.first; this.carry = l.carry; for (const k in this.inst) this.inst[k].count = n * COUNT[k];

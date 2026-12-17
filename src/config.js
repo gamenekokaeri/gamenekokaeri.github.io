@@ -23,9 +23,9 @@ export const CFG = {
   // people = 近くにいる通行人の数、speed = 歩く速さの倍率、aware = 猫に気づいてよける人の割合
   // stop = 「喵」で通行人が止まる秒数、wait = 次に鳴けるまでの秒数、charm = 反応する人の割合
   levels: {
-    easy: { name: '簡單', limit: 0, countdown: false, warn: 0, guide: true, dist: [90, 120], hp: 5, peeks: 5, fish: 12, need: 3, dogs: 1, dogSpeed: 2.7, fans: 3, carry: .2, people: 28, speed: .85, aware: .6, stop: 3.5, wait: 6, charm: 1 },
+    easy: { name: '簡單', limit: 0, countdown: false, warn: 0, guide: true, dist: [70, 100], hp: 5, peeks: 5, fish: 12, need: 3, dogs: 1, dogSpeed: 2.7, fans: 3, carry: .2, people: 28, speed: .85, aware: .6, stop: 3.5, wait: 6, charm: 1 },
     normal: { name: '普通', limit: 600, countdown: false, warn: 60, guide: false, dist: [120, 155], hp: 3, peeks: 3, fish: 9, need: 4, dogs: 2, dogSpeed: 3.4, fans: 3, carry: .5, people: 42, speed: 1, aware: .35, stop: 2.5, wait: 9, charm: .85 },
-    hard: { name: '困難', limit: 300, countdown: true, warn: 30, guide: false, dist: [155, 185], hp: 2, peeks: 1, fish: 6, need: 4, dogs: 4, dogSpeed: 3.7, fans: 4, carry: .75, people: 56, speed: 1.15, aware: .15, stop: 2, wait: 13, charm: .65 },
+    hard: { name: '困難', limit: 300, countdown: true, warn: 30, guide: false, dist: [200, 245], hp: 2, peeks: 1, fish: 8, need: 4, dogs: 6, dogSpeed: 3.7, fans: 4, carry: .75, people: 56, speed: 1.15, aware: .15, stop: 2, wait: 13, charm: .65 },
   },
   invuln: 1.8,          // 被踢之後幾耐唔會再受傷
   // see = 猫に気づく距離、wake = 寝ている犬が起きる距離、hear = 「喵」が聞こえる距離、notice = 追い始めるまでの秒数

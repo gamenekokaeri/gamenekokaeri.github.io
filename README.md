@@ -17,10 +17,11 @@ npm run build:single   # 輸出單一檔案 dist-single/index.html
 
 | 檔案 | 內容 |
 |---|---|
-| `src/config.js` | 速度、體力、路人數量、起點等所有數值 |
+| `src/config.js` | 速度、體力、路人數量、難度等所有數值 |
 | `src/main.js` | 遊戲流程、鏡頭、貓嘅移動、結局 |
 | `src/intro.js` | 變貓開場動畫 |
-| `src/city.js` | 地圖排法、建築物、沿路雜物 |
+| `src/maps.js` | 三張地圖嘅街道、街區、起點、泊車位置 |
+| `src/city.js` | 跟地圖設定砌街：建築物、沿路雜物 |
 | `src/props.js` | 每件雜物同車嘅模型 |
 | `src/people.js` | 路人同單車嘅外形、步姿、行路邏輯、碰撞 |
 | `src/cat.js` | 橘貓、貓掌、上班族模型 |

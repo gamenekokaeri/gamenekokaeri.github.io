@@ -15,12 +15,13 @@ function beamTex() { const c = document.createElement('canvas'); c.width = 4; c.
 
 export class Fish {
   constructor(scene, colliders, map) {
-    this.col = colliders; this.map = map; this.list = []; this.group = new THREE.Group(); scene.add(this.group); const n = Math.max(...Object.values(CFG.levels).map(l => l.fish));
+    this.list = []; this.group = new THREE.Group(); scene.add(this.group); const n = Math.max(...Object.values(CFG.levels).map(l => l.fish));
     this.mesh = new THREE.InstancedMesh(fishGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, emissive: '#7a4a14', emissiveIntensity: .4 }), n); this.mesh.frustumCulled = false; this.mesh.castShadow = true;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); this.glow = new THREE.Points(g, new THREE.PointsMaterial({ map: glowTex(), size: 1.1, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); this.glow.frustumCulled = false;
     this.beam = new THREE.InstancedMesh(new THREE.CylinderGeometry(.2, .13, 1, 16, 1, true).translate(0, .5, 0), new THREE.MeshBasicMaterial({ map: beamTex(), transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false }), n); this.beam.frustumCulled = false; // 光の柱
-    this.group.add(this.mesh, this.glow, this.beam); this.M = new THREE.Matrix4(); this.spots = this.search();
+    this.group.add(this.mesh, this.glow, this.beam); this.M = new THREE.Matrix4(); this.setMap(map, colliders);
   }
+  setMap(map, colliders) { this.map = map; this.col = colliders; this.next = null; this.spots = this.search(); }
   free(x, z, r) { return !this.col.resolve({ x, z }, r, true); }
   search() { // 仮の出発点から塗りつぶしで広げ、猫が本当に行ける場所を 車の下・奥まった場所・道ばた に分ける
     const { x0, x1, z0, z1 } = this.map.bounds, nx = Math.ceil((x1 - x0) / CELL), nz = Math.ceil((z1 - z0) / CELL), seen = new Uint8Array(nx * nz), out = { car: [], deep: [], road: [] }, q = [];

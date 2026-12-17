@@ -9,7 +9,8 @@ const SHOPS = ['ramen', 'fish', 'bread', 'veg', 'cafe', 'drug', 'flower', 'tako'
 const EDGE_HOUSE = ['pots', 'pots', 'bicycle', 'trash', 'bin', 'carton', 'bucket', 'cone', 'openCarton', 'vending', 'crates'];
 const EDGE_SHOP = ['board', 'nobori', 'crates', 'bicycle', 'carton', 'bench', 'pots', 'vending', 'board', 'nobori', 'openCarton'];
 
-export function buildCity(scene, mats, atlas, map) { // map = maps.js の地図
+export function buildCity(scene, mats, atlas, map) { // map = maps.js の地図。街の物はすべて root に入れ、地図を替えるときは dispose() でまとめて片付ける
+  const root = new THREE.Object3D(); scene.add(root);
   const { roadsX, roadsZ, closed } = map, NX = roadsX.length - 1, NZ = roadsZ.length - 1, shops = roadsX.filter(r => r.shop); // NX × NZ = 街区の数
   const colliders = new Colliders(), b = new Builder(colliders, atlas), rng = makeRng(map.seed);
   const wires = [], keepClear = [], info = { landmarks: [], koi: [], goal: null };
@@ -157,10 +158,10 @@ export function buildCity(scene, mats, atlas, map) { // map = maps.js の地図
     }); info.landmarks.push({ id: 'park', p: new THREE.Vector3(cx, 5, cz) });
   }
 
-  function parking(x0, x1, z0, z1) {
+  function parking(x0, x1, z0, z1, sL, sR) { // sL / sR = 西 / 東の道が商店街か。建物を商店街の側に置く
     const cx = (x0 + x1) / 2, n = 3, cs = ['#f0eee8', '#a9342a', '#3c5a78', '#d8d2c4', '#2d2f33', '#7fa08c', '#e0b94f'];
     // 半邊停車場，半邊樓
-    const open = cx < 0 ? -1 : 1, xm = cx, zA = z0 + .2, zB = z1 - .2; column(open < 0 ? x1 : x0, z0, z1, (x1 - x0) / 2 - .5, -open, open < 0 ? ['apt', 'house'] : ['izakaya', 'shutter', 'tako']);
+    const open = sL ? 1 : sR ? -1 : cx < 0 ? -1 : 1, xm = cx, zA = z0 + .2, zB = z1 - .2; column(open < 0 ? x1 : x0, z0, z1, (x1 - x0) / 2 - .5, -open, !(open < 0 ? sR : sL) ? ['apt', 'house'] : ['izakaya', 'shutter', 'tako']);
     const ex = open < 0 ? x0 : x1; for (let i = 0; i <= n * 2; i++) { const z = zA + .6 + i * (zB - zA - 1.2) / (n * 2); b.at(ex - open * 2.7, .008, z, 0, () => b.box('flat', 0, 0, 0, 4.4, .004, .1, '#dcd8cc')); if (i < n * 2 && i !== 2) b.at(ex - open * 2.8, 0, z + (zB - zA - 1.2) / (n * 4), open * Math.PI / 2 * rng.pick([1, -1]), () => { if (rng.chance(.85)) car(b, rng.pick(cs), rng.pick(['van', 'sedan'])); }); }
     b.at(xm, 0, (z0 + z1) / 2, 0, () => { b.box('block', 0, 0, 0, .15, 1.1, z1 - z0 - .4, '#b5afa2', { ao: true }); b.solid(0, 0, .2, z1 - z0 - .4, true, 1.1); });
     b.at(ex - open * .4, 0, z0 + .7, open * Math.PI / 2, () => P.vending(b, rng));
@@ -177,9 +178,9 @@ export function buildCity(scene, mats, atlas, map) { // map = maps.js の地図
     });
     if (k === 'shrine') { shrine(x0, x1, z0, z1); continue; }
     if (k === 'park') { park(x0, x1, z0, z1); continue; }
-    if (k === 'parking') { parking(x0, x1, z0, z1); continue; }
+    if (k === 'parking') { parking(x0, x1, z0, z1, roadsX[i].shop, roadsX[i + 1].shop); continue; }
     const alley = rng.range(.95, 1.2), d = (W - alley) / 2, H = 'house', sL = roadsX[i].shop, sR = roadsX[i + 1].shop, three = () => [nextShop(), rng.chance(.3) ? 'shutter' : nextShop(), nextShop()];
-    const L = sL ? three() : rng.pick([[H, H], [H, 'apt'], [H, H]]), R = k === 'home' ? ['home', H] : k === 'sento' ? ['sentoB', nextShop()] : sR ? three() : rng.pick([[H, H], ['apt', H], [H, H]]);
+    const L = k === 'homeW' ? ['home', H] : sL ? three() : rng.pick([[H, H], [H, 'apt'], [H, H]]), R = k === 'home' ? ['home', H] : k === 'sento' ? ['sentoB', nextShop()] : sR ? three() : rng.pick([[H, H], ['apt', H], [H, H]]);
     column(x0, z0, z1, d, -1, L); column(x1, z0, z1, d, 1, R);
     // 貓路：屋同屋之間嘅窄巷
     b.at((x0 + x1) / 2, 0, (z0 + z1) / 2, 0, () => { for (let t = -D / 2 + 2.5; t < D / 2 - 2; t += rng.range(3, 5)) b.at(rng.pick([-1, 1]) * alley * .33, 0, t, rng.pick([0, 1.57]), () => rng.pick([P.bucket, P.bucket, P.openCarton])(b, rng)); });
@@ -224,17 +225,18 @@ export function buildCity(scene, mats, atlas, map) { // map = maps.js の地図
   for (const [x, z] of map.posts) b.at(x, 0, z, x < 0 ? Math.PI / 2 : -Math.PI / 2, () => P.postbox(b));
 
   // 圍住街區嘅遠處民居：淨係俯瞰時見到，所以只用最簡單嘅盒
-  b.at(0, -.06, 0, 0, () => { b.quad('flat', [-260, 0, 320, 260, 0, 320, 260, 0, -320, -260, 0, -320], [0, 0, 1, 0, 1, 1, 0, 1], '#8d8078'); });
-  b.single = true; for (let x = -150; x < 152; x += 12.5) for (let z = -200; z < 200; z += 12) { if (x > X0 - 17 && x < X1 + 14 && z > Z0 - 16 && z < Z1 + 14) continue; if (rng.chance(.16)) continue; b.at(x + rng.range(0, 2), 0, z + rng.range(0, 2), rng.pick([0, Math.PI / 2]), () => { const h = rng.range(4, 7), w = rng.range(7, 9.5), d = rng.range(6, 8.5), c = rng.pick(ROOFS); b.box('flat', 0, 0, 0, w, h, d, rng.pick(WALLS)); b.quad('roof', [-w / 2 - .4, h - .2, d / 2 + .5, w / 2 + .4, h - .2, d / 2 + .5, w / 2 + .4, h + 1.6, 0, -w / 2 - .4, h + 1.6, 0], [0, 0, 5, 0, 5, 3, 0, 3], c); b.quad('roof', [w / 2 + .4, h - .2, -d / 2 - .5, -w / 2 - .4, h - .2, -d / 2 - .5, -w / 2 - .4, h + 1.6, 0, w / 2 + .4, h + 1.6, 0], [0, 0, 5, 0, 5, 3, 0, 3], c); }); } b.single = false;
+  b.at(0, -.06, 0, 0, () => { const [x, z] = [map.far[0] + 110, map.far[1] + 120]; b.quad('flat', [-x, 0, z, x, 0, z, x, 0, -z, -x, 0, -z], [0, 0, 1, 0, 1, 1, 0, 1], '#8d8078'); });
+  b.single = true; for (let x = -map.far[0]; x < map.far[0] + 2; x += 12.5) for (let z = -map.far[1]; z < map.far[1]; z += 12) { if (x > X0 - 17 && x < X1 + 14 && z > Z0 - 16 && z < Z1 + 14) continue; if (rng.chance(.16)) continue; b.at(x + rng.range(0, 2), 0, z + rng.range(0, 2), rng.pick([0, Math.PI / 2]), () => { const h = rng.range(4, 7), w = rng.range(7, 9.5), d = rng.range(6, 8.5), c = rng.pick(ROOFS); b.box('flat', 0, 0, 0, w, h, d, rng.pick(WALLS)); b.quad('roof', [-w / 2 - .4, h - .2, d / 2 + .5, w / 2 + .4, h - .2, d / 2 + .5, w / 2 + .4, h + 1.6, 0, -w / 2 - .4, h + 1.6, 0], [0, 0, 5, 0, 5, 3, 0, 3], c); b.quad('roof', [w / 2 + .4, h - .2, -d / 2 - .5, -w / 2 - .4, h - .2, -d / 2 - .5, -w / 2 - .4, h + 1.6, 0, w / 2 + .4, h + 1.6, 0], [0, 0, 5, 0, 5, 3, 0, 3], c); }); } b.single = false;
 
-  const stats = b.build(scene, mats);
-  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3)); const wireMesh = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: '#2a2530', transparent: true, opacity: .8 })); scene.add(wireMesh);
+  const stats = b.build(root, mats);
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3)); const wireMesh = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: '#2a2530', transparent: true, opacity: .8 })); root.add(wireMesh);
 
   // 鯉魚旗（會飄）
   const koi = info.koi.map(({ p, i }) => {
     const L = 2.6 - i * .45, R = .34 - i * .05, g = new THREE.CylinderGeometry(R * .62, R, L, 12, 14, true); g.rotateZ(Math.PI / 2); g.translate(-L / 2 - .1, 0, 0); const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'), base = ['#26303c', '#c9301f', '#2b6cab'][i]; x.fillStyle = base; x.fillRect(0, 0, 256, 64); x.fillStyle = '#f7efe0'; for (let k = 0; k < 7; k++) for (let m = 0; m < 3; m++) { x.beginPath(); x.arc(60 + k * 26, 8 + m * 22 + (k % 2) * 11, 8, 0, 7); x.fill(); } x.fillStyle = base; for (let k = 0; k < 7; k++) for (let m = 0; m < 3; m++) { x.beginPath(); x.arc(56 + k * 26, 8 + m * 22 + (k % 2) * 11, 8, 0, 7); x.fill(); } x.fillStyle = '#fff'; x.fillRect(0, 0, 14, 64); for (const y of [16, 48]) { x.beginPath(); x.arc(30, y, 9, 0, 7); x.fill(); } x.fillStyle = '#111'; for (const y of [16, 48]) { x.beginPath(); x.arc(30, y, 5, 0, 7); x.fill(); }
-    const pos = g.attributes.position, uv = g.attributes.uv; for (let k = 0; k < pos.count; k++) uv.setXY(k, (-pos.getX(k) - .1) / L, (Math.atan2(pos.getZ(k), pos.getY(k)) / Math.PI * .5 + .5)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide, emissive: '#553322', emissiveMap: t })); m.position.copy(p); m.castShadow = true; m.userData = { base: pos.array.slice(), L, i }; scene.add(m); return m;
+    const pos = g.attributes.position, uv = g.attributes.uv; for (let k = 0; k < pos.count; k++) uv.setXY(k, (-pos.getX(k) - .1) / L, (Math.atan2(pos.getZ(k), pos.getY(k)) / Math.PI * .5 + .5)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide, emissive: '#553322', emissiveMap: t })); m.position.copy(p); m.castShadow = true; m.userData = { base: pos.array.slice(), L, i }; root.add(m); return m;
   });
   const update = (time) => { for (const m of koi) { const a = m.geometry.attributes.position, o = m.userData.base; for (let k = 0; k < a.count; k++) { const u = (-o[k * 3] - .1) / m.userData.L; a.setY(k, o[k * 3 + 1] + Math.sin(u * 5 - time * 4 + m.userData.i) * .16 * u); a.setZ(k, o[k * 3 + 2] + Math.sin(u * 4 - time * 3.1 + m.userData.i * 2) * .22 * u); } a.needsUpdate = true; m.geometry.computeVertexNormals(); } };
-  return { map, colliders, info, stats, update, wires: wireMesh };
+  const dispose = () => { scene.remove(root); root.traverse(o => o.geometry?.dispose()); wireMesh.material.dispose(); for (const m of koi) { m.material.map.dispose(); m.material.dispose(); } }; // 建物の材質は次の地図でも使うので残す
+  return { map, dispose, colliders, info, stats, update, wires: wireMesh };
 }
