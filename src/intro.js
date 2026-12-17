@@ -19,8 +19,9 @@ function circleTex() { // 魔法陣：同心圓 + 貓掌 + 星形
   x.lineWidth = 3; for (const o of [0, Math.PI / 6]) for (let k = 0; k < 2; k++) { x.beginPath(); for (let i = 0; i < 3; i++) { const a = o + k * Math.PI / 3 + i * Math.PI * 2 / 3 - Math.PI / 2; x[i ? 'lineTo' : 'moveTo'](Math.cos(a) * 352, Math.sin(a) * 352); } x.closePath(); x.stroke(); } paw(104); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
+let night; // 夜空は一度だけ作って使い回す（タイトルに戻るたびに作るとメモリが増える）
 export function makeIntro(renderer, who = 'm') {
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(46, 1, .03, 300), sky = makeSky(renderer, new THREE.Vector3(0, .06, -1), .985, 512); scene.background = sky; scene.environment = sky; scene.environmentIntensity = 1.1;
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(46, 1, .03, 300), sky = night ||= makeSky(renderer, new THREE.Vector3(0, .06, -1), .985, 512); scene.background = sky; scene.environment = sky; scene.environmentIntensity = 1.1;
   const add = THREE.AdditiveBlending, glow = glowTex();
   // 光
   const moonL = new THREE.DirectionalLight('#ffd9b0', 2.4); moonL.position.set(1.5, 5, -8); scene.add(moonL, new THREE.HemisphereLight('#8f86d8', '#5a2f3a', 1.1)); const key = new THREE.DirectionalLight('#ffc894', .55); key.position.set(-2, 2.2, 5); scene.add(key); const gold = new THREE.PointLight('#ffb050', 0, 9, 1.6); gold.position.set(0, .5, .5); scene.add(gold);
@@ -80,6 +81,6 @@ export function makeIntro(renderer, who = 'm') {
       const a = smooth(0, 3.2, T), b = smooth(4.3, 7, T), d = smooth(7.2, 11, T), P = cam.aspect < 1; cam.position.set(Math.sin(time * .16) * .08 * (1 - b) + lerp(0, .42, b) - d * .62, lerp(lerp(1.35, 1.15, a), .4, b) - d * .06, lerp(lerp(P ? 6.6 : 6.4, 4.5, a), P ? 1.62 : 1.35, b) - d * .38); look.set(0, lerp(lerp(P ? 1.75 : 1.5, 1.15, a), .3, b) - d * .02, 0); cam.lookAt(look);
       return Math.exp(-((T - 6.88) ** 2) * 16); // 白閃強度
     },
-    dispose() { scene.traverse(o => { o.geometry?.dispose(); const m = o.material; if (m) { m.map?.dispose(); m.dispose(); } }); water.dispose(); },
+    dispose() { scene.traverse(o => { o.geometry?.dispose(); const m = o.material; if (m) { m.map?.dispose(); m.dispose(); } if (o.isInstancedMesh) o.dispose(); }); water.dispose(); },
   };
 }

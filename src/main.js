@@ -286,6 +286,10 @@ $('peek').onclick = () => { if (G.state !== 'play' || !G.peeks) return; G.peeks-
 $('meow').onpointerdown = (e) => { e.preventDefault(); meow(); }; ui.onMeow = meow; $('jump').onpointerdown = (e) => { e.preventDefault(); jump(); }; ui.onJump = jump; // click だと移動中の 2 本目の指に反応しない端末がある
 $('mute').onclick = () => { snd.mute(!snd.muted); $('mute').classList.toggle('m', snd.muted); };
 $('again').onclick = () => { snd.ui(); G.seat = null; G.near = false; kitty.group.position.y = 0; newGame(); setState('map'); G.open = .6; };
+$('home').onclick = async () => { // タイトルへ戻る：開場の場面を作り直す（人を選び直せる）
+  const b = $('home'); if (b.disabled) return; b.disabled = $('again').disabled = true; b.textContent = '返緊去…'; snd.ui(); await frame(); intro = makeIntro(R, who); intro.resize(W, H, pr); intro.prepare(who === 'm' ? 'f' : 'm');
+  G.seat = null; G.near = G.boom = false; G.open = 0; lids(0); setState('title'); b.disabled = $('again').disabled = false; b.textContent = '返主頁';
+};
 document.addEventListener('visibilitychange', () => { snd.pause(document.hidden); ui.clear(); });
 setState('title');
 boot().catch(e => { console.error(e); $('start').textContent = '部機開唔到 3D 畫面'; });
