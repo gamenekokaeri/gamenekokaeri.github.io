@@ -16,6 +16,7 @@ const T = {
     eat: '好食！', eatHp: '好食！體力 +1', more: '　仲差 {n} 條', full: '夠法力喇，返屋企！', short: '仲差 {n} 條魚乾先變得返人！', near: '聞到屋企飯香喇！', nearShort: '聞到屋企飯香，仲差 {n} 條魚乾',
     share: '分享', copied: '複製咗！', copiedHint: '可以貼去 Threads、Instagram、LINE 等等。', copyBy: '揀晒下面嘅字，再複製：', shareWin: '我變咗隻{cat}，{t} 返到屋企！', shareLose: '我變咗隻{cat}，天黑都未返到屋企…', shareAsk: '換你試吓，搵唔搵到路返屋企？',
     win: '返到屋企喇', winNote: '變返人喇！', lose: '天黑喇', loseNote: '變唔返人…', again: '再行一次', retry: '再試一次', home: '返主頁', homing: '返緊去…', time: '時間', hits: '受傷', fish: '魚乾', best: '最快', hitsN: '{n} 次', ateN: '{n} 條',
+    daily: '每日', ruleDaily: '<br><b>每日挑戰：</b>人人同一條路，<em>只計第一局</em>。', lb: '排行榜', lbToday: '今日', lbYesterday: '昨日', close: '關閉', lbSub: '每日挑戰・{day}（香港時間）', lbLoading: '讀緊…', lbEmpty: '仲未有人返到屋企。', lbOff: '而家連唔到排行榜。', lbSending: '送緊成績…', lbName: '你個名（最多 12 個字）', lbJoin: '上榜', lbPublic: '個名會公開喺排行榜。', lbBad: '呢個名用唔到，換過另一個啦。', lbLen: '名要有 1 至 12 個字，唔可以有 #。', lbRank: '今日第 {rank} 名（{total} 人）', lbRename: '改名', lbSave: '儲存', lbLater: '新名下次上榜先用。', lbPractice: '今日已經挑戰過，呢局係練習，唔計分。', lbLost: '今日嘅挑戰完咗，聽日再嚟！', lbExpired: '過咗午夜，呢局唔計分。',
   },
   tw: {
     page: '貓貓回家', title1: '貓貓', title2: '回家', lead: '黃昏路過神社，忽然變成了一隻貓。',
@@ -31,6 +32,7 @@ const T = {
     eat: '好吃！', eatHp: '好吃！體力 +1', more: '　還差 {n} 條', full: '法力恢復了，快回家！', short: '還差 {n} 條小魚乾才能變回人！', near: '聞到家裡的飯菜香了！', nearShort: '聞到家裡的飯菜香，還差 {n} 條小魚乾',
     share: '分享', copied: '已複製！', copiedHint: '可以貼到 Threads、Instagram、LINE 等地方。', copyBy: '請選取下面的文字再複製：', shareWin: '我變成一隻{cat}，{t} 回到家了！', shareLose: '我變成一隻{cat}，天黑了還沒到家…', shareAsk: '換你試試看，找得到回家的路嗎？',
     win: '到家了', winNote: '變回人了！', lose: '天黑了', loseNote: '變不回人…', again: '再玩一次', retry: '再試一次', home: '回主畫面', homing: '正在返回…', time: '時間', hits: '受傷', fish: '小魚乾', best: '最快', hitsN: '{n} 次', ateN: '{n} 條',
+    daily: '每日', ruleDaily: '<br><b>每日挑戰：</b>大家走同一條路，<em>只算第一局</em>。', lb: '排行榜', lbToday: '今天', lbYesterday: '昨天', close: '關閉', lbSub: '每日挑戰・{day}（台灣時間）', lbLoading: '讀取中…', lbEmpty: '還沒有人回到家。', lbOff: '目前無法連上排行榜。', lbSending: '正在送出成績…', lbName: '你的名字（最多 12 個字）', lbJoin: '登上排行榜', lbPublic: '名字會公開在排行榜上。', lbBad: '這個名字不能用，請換一個。', lbLen: '名字要 1 到 12 個字，不能有 #。', lbRank: '今天第 {rank} 名（共 {total} 人）', lbRename: '改名', lbSave: '儲存', lbLater: '新名字下次上榜時才會使用。', lbPractice: '今天已經挑戰過，這局是練習，不計分。', lbLost: '今天的挑戰結束了，明天再來！', lbExpired: '過了午夜，這局不計分。',
   },
   en: {
     page: 'A Cat’s Way Home', title1: 'A Cat’s ', title2: 'Way Home', lead: 'Passed a shrine. Became a cat.',
@@ -46,6 +48,7 @@ const T = {
     eat: 'Yum!', eatHp: 'Yum! Health +1', more: ' · {n} to go', full: 'Magic restored. Head home!', short: 'Eat {n} more dried fish to turn human!', near: 'You smell dinner. Home is close!', nearShort: 'Home is close, but you need {n} more fish',
     share: 'Share', copied: 'Copied!', copiedHint: 'Paste it into Threads, Instagram, LINE and so on.', copyBy: 'Select the text below and copy it:', shareWin: 'I turned into a {cat} and made it home in {t}!', shareLose: 'I turned into a {cat} and night fell before I got home…', shareAsk: 'Can you find your way home?',
     win: 'Home at last', winNote: 'You’re human again!', lose: 'Night fell', loseNote: 'You’re still a cat…', again: 'Play again', retry: 'Try again', home: 'Menu', homing: 'Going back…', time: 'Time', hits: 'Hits', fish: 'Fish', best: 'Best', hitsN: '{n}', ateN: '{n}',
+    daily: 'Daily', ruleDaily: '<br><b>Daily challenge:</b> everyone gets this route today. <em>Only your first game counts.</em>', lb: 'Leaderboard', lbToday: 'Today', lbYesterday: 'Yesterday', close: 'Close', lbSub: 'Daily challenge · {day} (UTC+8)', lbLoading: 'Loading…', lbEmpty: 'Nobody has made it home yet.', lbOff: 'Can’t reach the leaderboard right now.', lbSending: 'Sending your time…', lbName: 'Your name (up to 12 characters)', lbJoin: 'Join', lbPublic: 'Your name will be shown on the leaderboard.', lbBad: 'That name can’t be used. Try another one.', lbLen: 'Use 1–12 characters, without #.', lbRank: 'No. {rank} today (of {total})', lbRename: 'Change name', lbSave: 'Save', lbLater: 'Your new name will be used next time.', lbPractice: 'You already played today’s challenge. This one was practice and doesn’t count.', lbLost: 'That was today’s try. Come back tomorrow!', lbExpired: 'It’s past midnight, so this game doesn’t count.',
   },
   ja: {
     page: 'ねこかえり', title1: 'ねこ', title2: 'かえり', lead: '夕暮れに神社を通ったら、ねこになった。',
@@ -61,6 +64,7 @@ const T = {
     eat: 'おいしい！', eatHp: 'おいしい！ 体力 +1', more: '　あと {n} 匹', full: '力が戻った。おうちへ帰ろう！', short: '人に戻るには、煮干しがあと {n} 匹！', near: 'ごはんのにおい。おうちはすぐそこ！', nearShort: 'おうちは近い。煮干しはあと {n} 匹',
     share: 'シェア', copied: 'コピーしました！', copiedHint: 'Threads、Instagram、LINE などに貼り付けられます。', copyBy: '下の文字を選んでコピーしてください：', shareWin: '{cat}になって、{t} でおうちに帰れた！', shareLose: '{cat}になって、帰る前に日が暮れた…', shareAsk: 'あなたはおうちに帰れる？',
     win: 'おうちに着いた', winNote: '人に戻れた！', lose: '日が暮れた', loseNote: '人に戻れなかった…', again: 'もう一度', retry: '再挑戦', home: 'タイトルへ', homing: '戻っています…', time: '時間', hits: 'けが', fish: '煮干し', best: '最速', hitsN: '{n} 回', ateN: '{n} 匹',
+    daily: 'デイリー', ruleDaily: '<br><b>デイリー：</b>今日はみんな同じ道。<em>記録は最初の1回だけ</em>。', lb: 'ランキング', lbToday: '今日', lbYesterday: '昨日', close: '閉じる', lbSub: 'デイリー・{day}（日本時間 1:00 に切り替え）', lbLoading: '読み込み中…', lbEmpty: 'まだ誰も家に帰っていません。', lbOff: 'いまはランキングにつながりません。', lbSending: '記録を送っています…', lbName: '名前（12文字まで）', lbJoin: '登録', lbPublic: '名前はランキングに公開されます。', lbBad: 'この名前は使えません。別の名前にしてください。', lbLen: '1〜12文字で、# は使えません。', lbRank: '今日 {rank} 位（{total} 人中）', lbRename: '名前を変える', lbSave: '保存', lbLater: '新しい名前は次回から使われます。', lbPractice: '今日のチャレンジは済んでいます。今回は練習なので記録されません。', lbLost: '今日のチャレンジは終わり。また明日！', lbExpired: '日付が変わったので、今回は記録されません。',
   },
 };
 const TAG = { zh: 'zh-Hant-HK', tw: 'zh-Hant-TW', en: 'en', ja: 'ja' }, FONT = 'https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;900&display=swap';

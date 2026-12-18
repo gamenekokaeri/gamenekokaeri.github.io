@@ -104,5 +104,5 @@ export class Talk {
   sniff() { // 最近嗰條未食嘅魚乾
     const { fish, cat } = this.env, a = fish.list.filter(f => !f.eaten).sort((p, q) => gap(p, cat) - gap(q, cat)); if (!a[0]) return null; this.target = a[0]; this.scentT = CFG.talk.hint; return a[0];
   }
-  outcome(n, k) { let r = Math.random(); for (const o of n.c[k]) if ((r -= o[2]) < 0) return o; return n.c[k][0]; }
+  outcome(n, k) { let r = this.roll ? this.roll(n.id + k) : Math.random(); /* 每日挑戰時 main.js 會畀 roll，結果固定 */ for (const o of n.c[k]) if ((r -= o[2]) < 0) return o; return n.c[k][0]; }
 }

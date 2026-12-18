@@ -3,19 +3,28 @@
 //                Sent by the game with navigator.sendBeacon as text/plain, so the browser needs no CORS preflight.
 //   GET  /stats  a page that asks for STATS_KEY, then shows the numbers
 //   POST /stats  {key, days}  -> {days, total, daily, by: {lang, level, who, coat, country, touch, wide}}
+//   POST /stats/delete {key, tag, day?}  -> {deleted}   removes a name from the daily board (all days, or one day)
+// Daily challenge leaderboard (bodies are JSON sent as text/plain, so the browser needs no CORS preflight):
+//   POST /lb/start   {player, day}                        -> {token, ranked, day}   when the daily game starts (map shown)
+//   POST /lb/finish  {token, player, name, secs, hits, fish} -> {rank, total, best: {name, tag, secs}}   when it is won
+//   GET  /lb?day=<YYYY-MM-DD>[&limit=50]                  -> {day, rows: [{name, tag, secs, hits}]}
 // Errors come back as {error: "<code>"} with status 400 (401 for a wrong key, 404 for unknown paths).
+import { badName } from './badwords.js';
 
 const EVENTS = ['open', 'start', 'win', 'lose', 'quit'];
 const PLAYER = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const WORD = /^[a-z0-9]{1,16}$/; // lang, level, who, coat: the game's own keys
 const BY = ['lang', 'level', 'who', 'coat', 'country', 'touch', 'wide'];
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const MIN_SECS = 30, MAX_SECS = 600; // the fastest believable game; the daily challenge's time limit
+const MAX_RUN_MS = 2 * 3600e3;      // a daily game must be finished within 2 hours
 
 export default {
   async fetch(req, env) {
     // only the game's own pages may send stats from a browser (ORIGINS in wrangler.toml)
     const origin = req.headers.get('Origin') || '';
     const allowed = (env.ORIGINS || '').split(',').map(s => s.trim()).includes(origin);
-    const cors = allowed ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type', Vary: 'Origin' } : {};
+    const cors = allowed ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type', Vary: 'Origin' } : {};
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     const url = new URL(req.url);
     try {
@@ -24,6 +33,24 @@ export default {
         const body = JSON.parse((await req.text()).slice(0, 2000) || 'null');
         const r = await record(body, req, env);
         return r.error ? json(r, 400, cors) : new Response(null, { status: 204, headers: cors });
+      }
+      if (url.pathname.startsWith('/lb')) {
+        if (!allowed) return json({ error: 'origin' }, 400, cors);
+        let r = { error: 'not_found', status: 404 };
+        if (req.method === 'GET' && url.pathname === '/lb') r = await board(url, env);
+        else if (req.method === 'POST') {
+          const body = JSON.parse((await req.text()).slice(0, 2000) || 'null');
+          if (!body || typeof body !== 'object') r = { error: 'bad_request' };
+          else if (url.pathname === '/lb/start') r = await start(body, env);
+          else if (url.pathname === '/lb/finish') r = await finish(body, env);
+        }
+        const { status, ...out } = r;
+        return json(out, r.error ? status || 400 : 200, { ...cors, 'Cache-Control': 'no-store' });
+      }
+      if (url.pathname === '/stats/delete' && req.method === 'POST') {
+        const body = await req.json().catch(() => null);
+        const r = await remove(body, env);
+        return json(r, r.error ? r.status || 400 : 200, { 'Cache-Control': 'no-store' });
       }
       if (url.pathname === '/stats' && req.method === 'GET') return new Response(PAGE, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
       if (url.pathname === '/stats' && req.method === 'POST') {
@@ -86,6 +113,84 @@ async function stats(b, env) {
   return { days, since, total: total.results[0], daily: daily.results, by: Object.fromEntries(BY.map((k, i) => [k, by[i].results])) };
 }
 
+// ───────── daily challenge leaderboard ─────────
+
+// the code after the name: 4 hex characters from the player ID and a secret key, so it cannot be chosen
+async function tagOf(player, env) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(env.TAG_SALT || 'local-dev'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(player)));
+  return [...sig.slice(0, 2)].map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+// 1 to 12 characters, no control characters, no "#" (it would look like a tag), no bad words
+function cleanName(s) {
+  const name = String(s ?? '').normalize('NFKC').replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/\s+/g, ' ').trim();
+  const n = [...name].length;
+  if (!n || n > 12) return { error: 'name_length' };
+  if (name.includes('#')) return { error: 'name_chars' };
+  if (badName(name)) return { error: 'name_bad' };
+  return { name };
+}
+
+// The daily game starts (the map is shown). Only the player's first game of the day is ranked, and
+// only when the game's day (from the player's clock, which picks the route) is the server's day.
+async function start({ player, day }, env) {
+  if (!PLAYER.test(player || '')) return { error: 'player' };
+  const now = Date.now(), today = dayOf(now), token = crypto.randomUUID();
+  const seen = await env.DB.prepare('SELECT 1 FROM runs WHERE player = ?1 AND day = ?2 AND ranked = 1 LIMIT 1').bind(player, today).first();
+  const ranked = day === today && !seen ? 1 : 0;
+  await env.DB.prepare('INSERT INTO runs (token, player, day, started_at, ranked) VALUES (?1, ?2, ?3, ?4, ?5)').bind(token, player, today, now, ranked).run();
+  // now and then, clear runs that can no longer be finished (the ranked marks of the last 2 days stay)
+  if (Math.random() < 0.02) await env.DB.prepare('DELETE FROM runs WHERE started_at < ?1').bind(now - 2 * 86400e3).run();
+  return { token, ranked: !!ranked, day: today };
+}
+
+// The ranked daily game is won. The game time is the one on the result screen; it cannot be more than
+// the time since /lb/start, or less than a believable game.
+async function finish({ token, player, name, secs, hits, fish }, env) {
+  const run = await env.DB.prepare('SELECT * FROM runs WHERE token = ?1').bind(String(token || '')).first();
+  if (!run || run.player !== player) return { error: 'token' };
+  if (!run.ranked) return { error: 'practice' };
+  if (run.used) return { error: 'used' };
+  const now = Date.now();
+  if (dayOf(now) !== run.day || now - run.started_at > MAX_RUN_MS) return { error: 'expired' };
+  if (!Number.isFinite(secs) || secs < MIN_SECS || secs > MAX_SECS || secs * 1000 > now - run.started_at + 3000) return { error: 'time' };
+  const nm = cleanName(name);
+  if (nm.error) return nm;
+  const tag = await tagOf(player, env), ms = Math.round(secs * 1000);
+  await env.DB.batch([
+    env.DB.prepare('UPDATE runs SET used = 1 WHERE token = ?1').bind(token),
+    env.DB.prepare(`INSERT INTO daily (day, player, name, tag, ms, hits, fish, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+      ON CONFLICT (day, player) DO NOTHING`).bind(run.day, player, nm.name, tag, ms, count(hits, 99) ?? 0, count(fish, 99) ?? 0, now),
+    // the name always follows the latest one the player used, on every day
+    env.DB.prepare('UPDATE daily SET name = ?1 WHERE player = ?2 AND name <> ?1').bind(nm.name, player),
+  ]);
+  const best = await env.DB.prepare('SELECT name, tag, ms, created_at FROM daily WHERE day = ?1 AND player = ?2').bind(run.day, player).first();
+  const { rank, total } = await env.DB.prepare(`SELECT COUNT(*) AS total, 1 + SUM(ms < ?2 OR (ms = ?2 AND created_at < ?3)) AS rank FROM daily WHERE day = ?1`)
+    .bind(run.day, best.ms, best.created_at).first();
+  return { day: run.day, rank, total, best: { name: best.name, tag: best.tag, secs: best.ms / 1000 } };
+}
+
+async function board(url, env) {
+  const day = url.searchParams.get('day') || dayOf(Date.now());
+  if (!DAY.test(day)) return { error: 'day' };
+  const limit = Math.min(Math.max(parseInt(url.searchParams.get('limit'), 10) || 50, 1), 100);
+  const { results } = await env.DB.prepare('SELECT name, tag, ms, hits FROM daily WHERE day = ?1 ORDER BY ms ASC, created_at ASC LIMIT ?2').bind(day, limit).all();
+  return { day, rows: results.map(r => ({ name: r.name, tag: r.tag, secs: r.ms / 1000, hits: r.hits })) };
+}
+
+// remove a name from the board by its tag (all days, or one day); for the site owner only (STATS_KEY)
+async function remove(b, env) {
+  if (!b || typeof b !== 'object') return { error: 'bad_request' };
+  if (!env.STATS_KEY || !(await sameKey(String(b.key ?? ''), env.STATS_KEY))) return { error: 'key', status: 401 };
+  if (typeof b.tag !== 'string' || !/^[0-9A-Fa-f]{4}$/.test(b.tag)) return { error: 'tag' };
+  if (b.day && !DAY.test(b.day)) return { error: 'day' };
+  const r = await (b.day ? env.DB.prepare('DELETE FROM daily WHERE tag = ?1 AND day = ?2').bind(b.tag.toUpperCase(), b.day)
+    : env.DB.prepare('DELETE FROM daily WHERE tag = ?1').bind(b.tag.toUpperCase())).run();
+  return { deleted: r.meta.changes };
+}
+
 const PAGE = `<!DOCTYPE html>
 <html lang="zh-Hant-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>貓貓返屋企・統計</title>
@@ -103,6 +208,9 @@ th{color:#c9b7c9;font-weight:600}#msg{color:#f08a7a}small{color:#a593a8}
 <select id="days"><option value="1">今日</option><option value="7">7 日</option><option value="30" selected>30 日</option><option value="365">365 日</option></select>
 <button>睇數</button></form>
 <p id="msg"></p><div id="out"></div>
+<h2>刪除排行榜上嘅名</h2>
+<form id="del"><input id="tag" placeholder="名後面 4 個字，例如 3FA2" maxlength="4" required><input id="dday" type="date" aria-label="邊日（唔填 = 全部日子）"><button>刪除</button></form>
+<p id="delmsg"></p>
 <small>開頁＝載入完主畫面　開始＝撳「變貓」或「再行一次」　通關／超時／退出＝嗰局點完　平均通關＝通關嗰局用咗幾多秒<br>日子用香港時間計。</small>
 <script>
 const NAMES = { lang: '語言', level: '難度', who: '主角', coat: '貓', country: '地區', touch: '觸控螢幕', wide: '橫向' };
@@ -111,7 +219,7 @@ const esc = s => String(s ?? '—').replace(/[&<>"]/g, c => '&#' + c.charCodeAt(
 const table = (first, rows, key) => '<div class="wrap"><table><tr><th>' + first + '</th>' + COLS.map(c => '<th>' + c[1] + '</th>').join('') + '</tr>'
   + rows.map(r => '<tr><td>' + esc(key(r)) + '</td>' + COLS.map(c => '<td>' + esc(r[c[0]] ?? 0) + '</td>').join('') + '</tr>').join('') + '</table></div>';
 const yes = v => v === 1 ? '係' : v === 0 ? '唔係' : v;
-const WORDS = { zh: '中文（香港）', tw: '中文（台灣）', en: 'English', ja: '日本語', easy: '簡單', normal: '普通', hard: '困難',
+const WORDS = { zh: '中文（香港）', tw: '中文（台灣）', en: 'English', ja: '日本語', easy: '簡單', normal: '普通', hard: '困難', daily: '每日挑戰',
   m: '男打工仔', f: '女打工仔', jk: '高中女生', jr: '初中男生', boy: '小學男生', girl: '小學女生', orange: '橘貓', tuxedo: '黑白貓', calico: '三色貓', grey: '灰虎斑', siamese: '暹羅貓' }; // 遊戲加咗新主角或者新貓，喺度加個名就得
 const key = document.getElementById('key'); try { key.value = sessionStorage.getItem('k') || ''; } catch (e) { }
 document.getElementById('f').onsubmit = async (e) => {
@@ -124,5 +232,12 @@ document.getElementById('f').onsubmit = async (e) => {
   out.innerHTML = '<h2>總數（' + d.since + ' 起）</h2>' + table('', [d.total], () => '全部')
     + Object.keys(NAMES).map(k => '<h2>' + NAMES[k] + '</h2>' + table(NAMES[k], d.by[k], r => k === 'touch' || k === 'wide' ? yes(r.k) : WORDS[r.k] || r.k)).join('')
     + '<h2>每日</h2>' + table('日子', d.daily, r => r.day);
+};
+document.getElementById('del').onsubmit = async (e) => {
+  e.preventDefault(); const tag = document.getElementById('tag').value.trim().toUpperCase(), day = document.getElementById('dday').value, msg = document.getElementById('delmsg');
+  if (!confirm('刪除 #' + tag + (day ? ' 喺 ' + day : ' 喺所有日子') + ' 嘅排行榜紀錄？刪咗就冇得返轉頭。')) return;
+  const r = await fetch('/stats/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: key.value, tag, day }) }).catch(() => null);
+  const d = r && await r.json().catch(() => null);
+  msg.textContent = !d ? '刪唔到，遲啲再試' : d.error === 'key' ? '密碼唔啱（上面個格要填 STATS_KEY）' : d.error ? '標籤要係 4 個英文字母或者數字' : '刪咗 ' + d.deleted + ' 行';
 };
 </script></body></html>`;

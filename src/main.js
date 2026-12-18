@@ -19,6 +19,7 @@ import { Talk } from './talk.js';
 import { share, hide } from './share.js';
 import './nozoom.js';
 import { track } from './stats.js';
+import { lbStart, lbStop, lbResult, openBoard, seeded, dayOf } from './board.js';
 import { tr, label, setLang, lang } from './lang.js';
 
 const $ = (id) => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -81,7 +82,8 @@ const short = () => Math.max(0, lv().need - G.fish); // 人に戻るまでに足
 const BEST = 'neko-best-fish-'; // 煮干し集めが加わる前の記録とは比べられないので、別の名前で保存する
 let pick = 'normal'; try { const s = localStorage.getItem('neko-level'); if (CFG.levels[s]) pick = s; } catch { }
 function pickLevel(l) { pick = l; for (const b of document.querySelectorAll('.levels button')) b.setAttribute('aria-checked', b.dataset.l === l); try { localStorage.setItem('neko-level', l); } catch { } showBest(); }
-function showBest() { let b = 0; try { b = +localStorage.getItem(BEST + MAPS[pick].record) || 0; } catch { } $('e-best').textContent = b ? fmt(b) : '—'; } // 選んでいる難易度の記録
+const rec = (l) => BEST + (l === 'daily' ? 'daily' : MAPS[l].record);
+function showBest() { let b = 0; try { b = +localStorage.getItem(rec(pick)) || 0; } catch { } $('e-best').textContent = b ? fmt(b) : '—'; } // 選んでいる難易度の記録
 
 // ───────── 人の選択（タイトル画面で左右にスワイプ）─────────
 let who = WHO[0]; try { const k = localStorage.getItem('neko-who'); if (WHO.includes(k)) who = k; } catch { }
@@ -89,10 +91,10 @@ $('dots').innerHTML = WHO.map(() => '<i></i>').join(''); const beside = (d) => W
 function pickWho(k, dir = 1) { if (k !== who) intro?.choose(k, dir); who = k; [...$('dots').children].forEach((d, i) => d.classList.toggle('on', WHO[i] === k)); label($('who'), k); try { localStorage.setItem('neko-who', k); } catch { } }
 const swapWho = (dir) => { if (G.state !== 'title' || !intro) return; pickWho(beside(-dir), dir); snd.swap(WHO.indexOf(who)); };
 { let id = null, sx = 0; const end = () => { id = null; intro?.drag(0); };
-  addEventListener('pointerdown', e => { if (G.state !== 'title' || id !== null || e.target.closest?.('button,label')) return; id = e.pointerId; sx = e.clientX; });
+  addEventListener('pointerdown', e => { if (G.state !== 'title' || id !== null || $('board').open || e.target.closest?.('button,label')) return; id = e.pointerId; sx = e.clientX; });
   addEventListener('pointermove', e => { if (e.pointerId !== id) return; if (G.state !== 'title') return end(); const d = e.clientX - sx; if (Math.abs(d) > 44) { end(); swapWho(Math.sign(d)); } else intro?.drag(d / 90); });
   for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (e.pointerId === id) end(); });
-  addEventListener('keydown', e => { if (G.state === 'title' && !e.repeat && e.target !== $('lang') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) swapWho(e.key === 'ArrowLeft' ? 1 : -1); }); }
+  addEventListener('keydown', e => { if (G.state === 'title' && !e.repeat && !$('board').open && e.target !== $('lang') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) swapWho(e.key === 'ArrowLeft' ? 1 : -1); }); }
 
 // ───────── 出発点：難易度の距離に合う道の上から、障害物のない場所を選ぶ ─────────
 function startSpots() {
@@ -109,7 +111,16 @@ function startSpots() {
 }
 const pickStart = () => { const a = startSpots(); return a[Math.floor(Math.random() * a.length)] || city.map.start; };
 function newCat() { const k = CATS.filter(k => k !== G.coat); G.coat = k[Math.floor(Math.random() * k.length)]; kitty.coat(G.coat); paws.coat(G.coat); intro?.cat.coat(G.coat); } // 毎回ちがう毛色のねこになる
-function newGame() { newCat(); track('start', { level: G.level, who, coat: G.coat }); people.setLevel(lv()); G.start = pickStart(); resetCat(); fish.place(lv().fish, G.start, city.info.goal); fish.update(G.time); dogs.place(lv().dogs, G.start, city.info.goal, fish.spots.road, fish.route(G.start, city.info.goal)); people.dogs = dogs.list; talk.place(G.start, city.info.goal, G.coat); }
+function newGame() {
+  // 每日挑戰：揀貓、起點、魚乾、狗同傾偈嘅人時，Math.random 暫時換做由日期整出嚟嘅固定數，所以同一日所有人都一樣。
+  // 每一步用自己一串數，第一次整毛色之類順手用咗隨機數都唔會影響後面。
+  const daily = G.level === 'daily'; if (daily) { G.day = dayOf(); G.start = city.map.start; G.coat = null; }
+  const fixed = (k, f) => { if (!daily) return f(); const real = Math.random; Math.random = seeded(`neko ${G.day} ${k}`); try { return f(); } finally { Math.random = real; } };
+  fixed('cat', newCat); track('start', { level: G.level, who, coat: G.coat }); people.setLevel(lv()); G.start = fixed('start', pickStart); resetCat();
+  fixed('fish', () => fish.place(lv().fish, G.start, city.info.goal)); fish.update(G.time); fixed('dogs', () => dogs.place(lv().dogs, G.start, city.info.goal, fish.spots.road, fish.route(G.start, city.info.goal))); people.dogs = dogs.list; fixed('talk', () => talk.place(G.start, city.info.goal, G.coat));
+  talk.roll = daily ? (k) => seeded(`neko ${G.day} ${k}`)() : null; // 傾偈嘅結果都固定
+  if (daily) lbStart(G.day); else lbStop();
+}
 function resetCat() { const s = G.start; Object.assign(cat, { x: s.x, y: 0, z: s.z, wall: null, jump: null, high: false, nest: false, yaw: s.yaw, v: 0, w: 0, kx: 0, kz: 0, eye: CFG.cat.eye }); Object.assign(G, { play: 0, hits: 0, fish: 0, meow: 0, wave: 9, hp: lv().hp, inv: 0, hurt: 0, peeks: lv().peeks, held: 0, shake: 0, push: 0, rest: 0, again: 0, guide: 0, tilt: 0, face: null, npc: null, told: false, rested: new Set(), safe: { x: s.x, z: s.z, yaw: s.yaw } }); clock(); placeKitty(cat.x, cat.z, cat.yaw); people?.reset(cat.x, cat.z, -Math.sin(cat.yaw), -Math.cos(cat.yaw)); hud(); }
 const placeKitty = (x, z, yaw) => { kitty.group.position.set(x, 0, z); kitty.group.rotation.y = yaw + Math.PI; };
 
@@ -140,7 +151,7 @@ function setState(s) {
   if (fish) fish.group.visible = s !== 'map' && s !== 'peek'; if (dogs) dogs.group.visible = fish.group.visible; $('dogmark').hidden = true; $('faint').hidden = s !== 'faint'; // 地図には出さない
   paws && (paws.group.visible = s === 'play'); if (s !== 'intro') caption('');
   if (s === 'intro') { snd.sparkle(); G.cue = 0; }
-  if (s === 'map') $('rule').innerHTML = tr('rule', { n: lv().need }) + tr(!lv().limit ? 'ruleFree' : lv().countdown ? 'ruleHard' : 'ruleLimit', { n: lv().limit / 60 });
+  if (s === 'map') $('rule').innerHTML = tr('rule', { n: lv().need }) + tr(!lv().limit ? 'ruleFree' : lv().countdown ? 'ruleHard' : 'ruleLimit', { n: lv().limit / 60 }) + (G.level === 'daily' ? tr('ruleDaily') : '');
   if (s === 'map' || s === 'peek') { kitty.group.visible = s === 'map'; fitMap(); shadowAt(0, 0, city.map.shadow); }
   if (s === 'descend') { snd.whoosh(); kitty.group.visible = true; intro?.dispose(); intro = null; }
   if (s === 'play') { kitty.group.visible = false; cam.fov = baseFov(); lens(.3); }
@@ -355,10 +366,10 @@ function stepEnd(dt) { // 由貓眼拉返出嚟，影住隻貓坐喺門口，跟
   const sx = g.door.x + ux * .95, sz = g.door.z + uz * .95, a = lerp(.34, .12, t) + Math.sin(G.time * .2) * .06, d = lerp(1.25, 2.5, t), dx = ux * Math.cos(a) - uz * Math.sin(a), dz = uz * Math.cos(a) + ux * Math.sin(a); const u = G.t - TURN, m = smooth(.4, 2.6, u); placeKitty(sx, sz, Math.atan2(-ux, -uz)); kitty.group.visible = G.t > .5 && u < 1.5; showKitty(u < .4 ? 9 : lerp(.6, -.15, smooth(.4, 1.4, u)));
   hero.group.visible = u > 0; hero.group.position.set(sx, 0, sz); hero.group.rotation.y = Math.atan2(ux, uz); if (u > 0) hero.update(u); if (u > 0 && !G.turn) { G.turn = true; snd.turn(); } if (u > 1.15 && !G.turned) { G.turned = true; snd.reveal(); } kitty.update(G.time, dt); lids(Math.max(0, 1 - Math.abs(G.t - .5) / .4));
   if (G.t > .5) { cam.fov = W < H ? 46 : 34; const D = lerp(d, W < H ? 4.9 : 5.2, m); cam.position.set(sx + dx * D, lerp(lerp(.5, .8, t), 1.15, m), sz + dz * D); const K = W > H ? .6 * m : 0; cam.lookAt(sx + dz * K, lerp(lerp(.36, W < H ? .38 : .5, t), W < H ? .62 : .95, m), sz - dx * K); /* 橫向時將人移去左邊，唔好畀結果卡遮住 */ cam.updateProjectionMatrix(); } shadowAt(sx, sz, CFG.view.shadowRange); people.update(dt, { x: sx, z: sz, r: .1 }, -dx, -dz, () => { }, [sx + dx * 4, sz + dz * 4, 1.9]); dogs.update(dt, G.time, { x: 999, z: 999, y: 0 }, true, 0, () => false);
-  if (G.t > TURN + 3.2 && $('end').hidden) { let best = G.play; const key = BEST + city.map.record; try { best = Math.min(G.play, +localStorage.getItem(key) || 1e9); localStorage.setItem(key, best); } catch { } result(true); }
+  if (G.t > TURN + 3.2 && $('end').hidden) { let best = G.play; const key = rec(G.level); try { best = Math.min(G.play, +localStorage.getItem(key) || 1e9); localStorage.setItem(key, best); } catch { } result(true); }
 }
 function result(win) { // 結果の表示（時間切れのときは最速記録に入れない）
-  track(win ? 'win' : 'lose', score());
+  track(win ? 'win' : 'lose', score()); if (G.level === 'daily') lbResult(win, { secs: G.play, hits: G.hits, fish: G.fish });
   $('end').hidden = false; $('end').classList.toggle('lost', !win); label($('e-title'), win ? 'win' : 'lose'); label($('e-note'), win ? 'winNote' : 'loseNote'); label($('again'), win ? 'again' : 'retry'); $('e-time').textContent = fmt(G.play); $('e-hits').textContent = tr('hitsN', { n: G.hits }); G.last = { win, coat: G.coat, level: G.level, time: fmt(G.play), hits: G.hits, fish: G.fish }; $('e-fish').textContent = tr('ateN', { n: win ? G.fish : `${G.fish}/${lv().need}` }); showBest();
 }
 function stepFail(dt) { // 時間切れ：日が暮れ、カメラが引いて、その場にすわる猫を映す
@@ -399,7 +410,7 @@ $('peek').onclick = () => { if (G.state !== 'play' || !G.peeks) return; G.peeks-
 $('talk').onclick = () => { if (G.say && !G.say.done) sayDone(); }; $('meow').onpointerdown = (e) => { e.preventDefault(); meow(); }; ui.onMeow = meow; $('jump').onpointerdown = (e) => { e.preventDefault(); jump(); }; ui.onJump = jump; // click だと移動中の 2 本目の指に反応しない端末がある
 $('mute').onclick = () => { snd.mute(!snd.muted); $('mute').classList.toggle('m', snd.muted); };
 $('again').onclick = async () => { snd.ui(); G.level = pick; if (city.map !== MAPS[pick]) await prepare($('again')); G.seat = null; G.near = false; kitty.group.position.y = 0; newGame(); setState('map'); G.open = .6; };
-$('home').onclick = () => goHome($('home')); $('share').onclick = () => { snd.ui(); share(); }; $('share2').onclick = () => { snd.ui(); share(G.last); };
+$('home').onclick = () => goHome($('home')); $('share').onclick = () => { snd.ui(); share(); }; $('rank').onclick = $('rank2').onclick = () => { snd.ui(); openBoard(); }; $('share2').onclick = () => { snd.ui(); share(G.last); };
 async function goHome(b) { // タイトルへ戻る：開場の場面を作り直す（人を選び直せる）
   if (b.disabled) return; b.disabled = $('again').disabled = true; label(b, 'homing'); snd.ui(); await frame(); await frame(); intro?.dispose(); intro = makeIntro(R, who); intro.resize(W, H, pr); WHO.forEach(k => intro.prepare(k));
   G.seat = null; G.near = G.boom = false; G.open = 0; lids(0); kitty.group.position.y = 0; if (people.fan) people.letGo(); setState('title'); b.disabled = $('again').disabled = false; label(b, 'home');

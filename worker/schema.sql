@@ -25,3 +25,32 @@ CREATE TABLE IF NOT EXISTS events (
   country  TEXT
 );
 CREATE INDEX IF NOT EXISTS events_day ON events (day, ev);
+
+-- Daily challenge leaderboard. Everyone gets the same route each day (the game picks it from the date).
+-- Only each player's first game of the day is ranked: the first /lb/start of the day marks it.
+CREATE TABLE IF NOT EXISTS runs (
+  token      TEXT PRIMARY KEY,
+  player     TEXT NOT NULL,
+  day        TEXT NOT NULL,
+  started_at INTEGER NOT NULL,          -- ms since 1970
+  ranked     INTEGER NOT NULL,          -- 1 = the player's first game of the day
+  used       INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS runs_player ON runs (player, day);
+CREATE INDEX IF NOT EXISTS runs_started ON runs (started_at);
+
+-- One row per player per day: the ranked game, if the player got home.
+-- tag is the 4-character code shown after the name, made from player with the secret TAG_SALT.
+CREATE TABLE IF NOT EXISTS daily (
+  day        TEXT NOT NULL,
+  player     TEXT NOT NULL,
+  name       TEXT NOT NULL,
+  tag        TEXT NOT NULL,
+  ms         INTEGER NOT NULL,          -- the game time shown on the result screen
+  hits       INTEGER NOT NULL,
+  fish       INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (day, player)
+);
+CREATE INDEX IF NOT EXISTS daily_rank ON daily (day, ms);
+CREATE INDEX IF NOT EXISTS daily_player ON daily (player);
