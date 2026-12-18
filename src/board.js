@@ -64,6 +64,8 @@ $('lb').addEventListener('click', (e) => {
 
 // ───────── 排行榜視窗（主畫面同結果畫面都開得）：揀難度同本週／歷來，頭 50 名 ─────────
 let view = { level: 'normal', period: 'week' }, ask = 0; const cache = {};
+const crown = (n) => `<svg class="crown c${n}" viewBox="0 0 20 17" aria-hidden="true"><path d="M3 15.5L1.2 5.2L6.2 8.8L10 1.5L13.8 8.8L18.8 5.2L17 15.5Z"/></svg>`;
+
 export function openBoard(level = view.level, period = view.period) {
   view = { level, period }; const me = ++ask;
   for (const b of $('b-levels').children) b.setAttribute('aria-pressed', b.dataset.l === level);
@@ -75,7 +77,7 @@ export function openBoard(level = view.level, period = view.period) {
     if (!rows.length) { $('b-list').innerHTML = `<p>${esc(tr('lbEmpty'))}</p>`; return; }
     const tag = store.get('tag');
     const head = `<div class="head" aria-hidden="true"><span class="rk"></span><span class="nm"></span><span class="n">${esc(tr('hits'))}</span><span class="n">${esc(tr('fish'))}</span><span class="tm">${esc(tr('time'))}</span></div>`;
-    $('b-list').innerHTML = head + `<ol>${rows.map((r, i) => `<li${r.tag === tag ? ' class="me"' : ''}><span class="rk">${i + 1}</span><span class="nm"><span>${esc(r.name)}</span><small>#${esc(r.tag)}</small></span><span class="n" aria-label="${esc(tr('hits') + ' ' + tr('hitsN', { n: r.hits ?? 0 }))}">${r.hits ?? '—'}</span><span class="n" aria-label="${esc(tr('fish') + ' ' + tr('ateN', { n: r.fish ?? 0 }))}">${r.fish ?? '—'}</span><span class="tm">${time(r.secs)}</span></li>`).join('')}</ol>`; // 排名照用時間計，受傷同魚乾只係顯示
+    $('b-list').innerHTML = head + `<ol>${rows.map((r, i) => `<li${r.tag === tag ? ' class="me"' : ''}><span class="rk">${i + 1}</span><span class="nm">${i < 3 ? crown(i + 1) : ''}<span>${esc(r.name)}</span><small>#${esc(r.tag)}</small></span><span class="n" aria-label="${esc(tr('hits') + ' ' + tr('hitsN', { n: r.hits ?? 0 }))}">${r.hits ?? '—'}</span><span class="n" aria-label="${esc(tr('fish') + ' ' + tr('ateN', { n: r.fish ?? 0 }))}">${r.fish ?? '—'}</span><span class="tm">${time(r.secs)}</span></li>`).join('')}</ol>`; // 排名照用時間計，受傷同魚乾只係顯示
   };
   if (!ON) return draw('off');
   const k = level + '/' + period, c = cache[k];
