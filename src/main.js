@@ -18,6 +18,7 @@ import { line } from './lines.js';
 import { Talk } from './talk.js';
 import { share, hide } from './share.js';
 import './nozoom.js';
+import { track } from './stats.js';
 import { tr, label, setLang, lang } from './lang.js';
 
 const $ = (id) => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -108,7 +109,7 @@ function startSpots() {
 }
 const pickStart = () => { const a = startSpots(); return a[Math.floor(Math.random() * a.length)] || city.map.start; };
 function newCat() { const k = CATS.filter(k => k !== G.coat); G.coat = k[Math.floor(Math.random() * k.length)]; kitty.coat(G.coat); paws.coat(G.coat); intro?.cat.coat(G.coat); } // 毎回ちがう毛色のねこになる
-function newGame() { newCat(); people.setLevel(lv()); G.start = pickStart(); resetCat(); fish.place(lv().fish, G.start, city.info.goal); fish.update(G.time); dogs.place(lv().dogs, G.start, city.info.goal, fish.spots.road, fish.route(G.start, city.info.goal)); people.dogs = dogs.list; talk.place(G.start, city.info.goal, G.coat); }
+function newGame() { newCat(); track('start', { level: G.level, who, coat: G.coat }); people.setLevel(lv()); G.start = pickStart(); resetCat(); fish.place(lv().fish, G.start, city.info.goal); fish.update(G.time); dogs.place(lv().dogs, G.start, city.info.goal, fish.spots.road, fish.route(G.start, city.info.goal)); people.dogs = dogs.list; talk.place(G.start, city.info.goal, G.coat); }
 function resetCat() { const s = G.start; Object.assign(cat, { x: s.x, y: 0, z: s.z, wall: null, jump: null, high: false, nest: false, yaw: s.yaw, v: 0, w: 0, kx: 0, kz: 0, eye: CFG.cat.eye }); Object.assign(G, { play: 0, hits: 0, fish: 0, meow: 0, wave: 9, hp: lv().hp, inv: 0, hurt: 0, peeks: lv().peeks, held: 0, shake: 0, push: 0, rest: 0, again: 0, guide: 0, tilt: 0, face: null, npc: null, told: false, rested: new Set(), safe: { x: s.x, z: s.z, yaw: s.yaw } }); clock(); placeKitty(cat.x, cat.z, cat.yaw); people?.reset(cat.x, cat.z, -Math.sin(cat.yaw), -Math.cos(cat.yaw)); hud(); }
 const placeKitty = (x, z, yaw) => { kitty.group.position.set(x, 0, z); kitty.group.rotation.y = yaw + Math.PI; };
 
@@ -357,6 +358,7 @@ function stepEnd(dt) { // 由貓眼拉返出嚟，影住隻貓坐喺門口，跟
   if (G.t > TURN + 3.2 && $('end').hidden) { let best = G.play; const key = BEST + city.map.record; try { best = Math.min(G.play, +localStorage.getItem(key) || 1e9); localStorage.setItem(key, best); } catch { } result(true); }
 }
 function result(win) { // 結果の表示（時間切れのときは最速記録に入れない）
+  track(win ? 'win' : 'lose', score());
   $('end').hidden = false; $('end').classList.toggle('lost', !win); label($('e-title'), win ? 'win' : 'lose'); label($('e-note'), win ? 'winNote' : 'loseNote'); label($('again'), win ? 'again' : 'retry'); $('e-time').textContent = fmt(G.play); $('e-hits').textContent = tr('hitsN', { n: G.hits }); G.last = { win, coat: G.coat, level: G.level, time: fmt(G.play), hits: G.hits, fish: G.fish }; $('e-fish').textContent = tr('ateN', { n: win ? G.fish : `${G.fish}/${lv().need}` }); showBest();
 }
 function stepFail(dt) { // 時間切れ：日が暮れ、カメラが引いて、その場にすわる猫を映す
@@ -404,11 +406,12 @@ async function goHome(b) { // タイトルへ戻る：開場の場面を作り�
 }
 // ───────── 途中でやめる：確認してからタイトルへ戻る ─────────
 function askQuit() { if (G.ask || $('quit').hidden) return; G.ask = true; snd.ui(); snd.duck(true); ui.enabled = false; ui.clear(); $('ask').showModal(); $('ask-no').focus(); }
-$('quit').onclick = askQuit; $('ask-no').onclick = () => { snd.ui(); $('ask').close(); }; $('ask-yes').onclick = async () => { await goHome($('ask-yes')); $('ask').close(); };
+$('quit').onclick = askQuit; $('ask-no').onclick = () => { snd.ui(); $('ask').close(); }; $('ask-yes').onclick = async () => { if (!$('ask-yes').disabled) track('quit', score()); await goHome($('ask-yes')); $('ask').close(); };
 $('ask').oncancel = (e) => { if ($('ask-yes').disabled) e.preventDefault(); }; $('ask').onclick = (e) => { if (e.target === $('ask') && !$('ask-yes').disabled) $('ask').close(); }; // Esc か、枠の外を押しても続ける
 $('ask').onclose = () => { G.ask = false; snd.duck(false); ui.enabled = G.state === 'play' || G.state === 'held'; };
 addEventListener('keydown', e => { if (e.key === 'Escape' && !e.repeat && !G.ask) { e.preventDefault(); askQuit(); } });
 document.addEventListener('visibilitychange', () => { snd.pause(document.hidden); ui.clear(); }); for (const n of ['pageshow', 'focus']) addEventListener(n, () => snd.wake());
 for (const n of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, () => snd.unlock(), true); // 主畫面未撳「變貓」都有聲；切換 app 返嚟，掂一掂畫面就有返聲
 setState('title');
-boot().catch(e => { console.error(e); label($('start'), 'no3d'); });
+const score = () => ({ level: G.level, who, coat: G.coat, secs: G.play, hits: G.hits, fish: G.fish }); // 統計用
+boot().then(() => track('open', { level: pick, who }), e => { console.error(e); label($('start'), 'no3d'); });

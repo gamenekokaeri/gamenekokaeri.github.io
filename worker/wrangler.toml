@@ -1,0 +1,14 @@
+# Cloudflare settings for the nekokaeri play-stats API. See README.md.
+name = "neko-api"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+
+[vars]
+# pages allowed to send stats from a browser: the public site and local testing (vite dev, vite preview, and the preview pane on 5199)
+ORIGINS = "https://gamenekokaeri.github.io,http://localhost:5173,http://localhost:4173,http://localhost:5199"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "neko"
+# the live database (made with `wrangler d1 create neko`)
+database_id = "e7809cac-ceb9-46fe-8661-40f124a79287"

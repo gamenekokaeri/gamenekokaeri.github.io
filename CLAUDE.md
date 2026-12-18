@@ -28,6 +28,7 @@
 - 街區用固定種子生成。喺 `city.js` 中間加減 `rng()` 呼叫，會令後面所有嘢換樣。
 - 路人係 `InstancedMesh`，每種部件一個 draw call。加新部件要同時改 `GEO`、`COUNT`、`pose()`。
 - 圖集 `makeAtlas()` 係 2048×2048，差唔多滿；超出會 throw `atlas full`。
+- 統計：`stats.js` 嘅 `track()` 送去 `worker/`（Cloudflare Worker + D1，睇 `worker/README.md`），淨係正式網站先送；本機試要網址加 `?stats`。Web Analytics 都喺 `stats.js` 載入。加新事件要同時改 `worker/src/index.js` 嘅 `EVENTS`；加新主角或者貓，統計頁嘅 `WORDS` 加個名。
 
 ## 除錯
 網址加 `?debug`：自動循環會停，用 `__g.step(秒)` 同 `__g.render()` 逐格行。`__g.cat`、`__g.people`、`__g.setState('play')` 都可以直接用。
