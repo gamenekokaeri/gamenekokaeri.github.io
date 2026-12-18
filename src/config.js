@@ -61,6 +61,4 @@ export const CFG = {
   },
 };
 
-CFG.levels.daily = { ...CFG.levels.normal }; // 每日挑戰：普通難度，但係所有人同一條路（main.js 嘅 newGame）
-
 export const DEBUG = new URLSearchParams(location.search).has('debug');

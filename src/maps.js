@@ -74,4 +74,3 @@ export const MAPS = {
     shadow: 108, far: [250, 330],
   },
 };
-MAPS.daily = MAPS.normal; // 每日挑戰用普通嘅街（同一個物件，換難度時唔使重新起過條街）

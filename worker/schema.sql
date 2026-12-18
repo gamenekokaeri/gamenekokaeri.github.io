@@ -26,23 +26,21 @@ CREATE TABLE IF NOT EXISTS events (
 );
 CREATE INDEX IF NOT EXISTS events_day ON events (day, ev);
 
--- Daily challenge leaderboard. Everyone gets the same route each day (the game picks it from the date).
--- Only each player's first game of the day is ranked: the first /lb/start of the day marks it.
-CREATE TABLE IF NOT EXISTS runs (
+-- Leaderboard: one per level (easy, normal, hard), this week and all time. Each player keeps their best time.
+-- (The tables runs and daily from the first version, a daily challenge, are no longer used.)
+CREATE TABLE IF NOT EXISTS games (
   token      TEXT PRIMARY KEY,
   player     TEXT NOT NULL,
-  day        TEXT NOT NULL,
+  level      TEXT NOT NULL,
   started_at INTEGER NOT NULL,          -- ms since 1970
-  ranked     INTEGER NOT NULL,          -- 1 = the player's first game of the day
   used       INTEGER NOT NULL DEFAULT 0
 );
-CREATE INDEX IF NOT EXISTS runs_player ON runs (player, day);
-CREATE INDEX IF NOT EXISTS runs_started ON runs (started_at);
+CREATE INDEX IF NOT EXISTS games_started ON games (started_at);
 
--- One row per player per day: the ranked game, if the player got home.
--- tag is the 4-character code shown after the name, made from player with the secret TAG_SALT.
-CREATE TABLE IF NOT EXISTS daily (
-  day        TEXT NOT NULL,
+-- name and tag are shown on the board; tag is the 4-character code made from player with the secret TAG_SALT.
+-- player is the random ID kept in the player's browser; it is never sent back out.
+CREATE TABLE IF NOT EXISTS best (
+  level      TEXT NOT NULL,
   player     TEXT NOT NULL,
   name       TEXT NOT NULL,
   tag        TEXT NOT NULL,
@@ -50,7 +48,23 @@ CREATE TABLE IF NOT EXISTS daily (
   hits       INTEGER NOT NULL,
   fish       INTEGER NOT NULL,
   created_at INTEGER NOT NULL,
-  PRIMARY KEY (day, player)
+  PRIMARY KEY (level, player)
 );
-CREATE INDEX IF NOT EXISTS daily_rank ON daily (day, ms);
-CREATE INDEX IF NOT EXISTS daily_player ON daily (player);
+CREATE INDEX IF NOT EXISTS best_rank ON best (level, ms);
+CREATE INDEX IF NOT EXISTS best_player ON best (player);
+
+-- the same, per week (weeks start on Monday, Hong Kong time)
+CREATE TABLE IF NOT EXISTS week_best (
+  level      TEXT NOT NULL,
+  week       TEXT NOT NULL,             -- the Monday, e.g. 2026-12-14
+  player     TEXT NOT NULL,
+  name       TEXT NOT NULL,
+  tag        TEXT NOT NULL,
+  ms         INTEGER NOT NULL,
+  hits       INTEGER NOT NULL,
+  fish       INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (level, week, player)
+);
+CREATE INDEX IF NOT EXISTS week_best_rank ON week_best (level, week, ms);
+CREATE INDEX IF NOT EXISTS week_best_player ON week_best (player);

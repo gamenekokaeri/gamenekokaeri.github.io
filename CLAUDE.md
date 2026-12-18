@@ -29,7 +29,7 @@
 - 路人係 `InstancedMesh`，每種部件一個 draw call。加新部件要同時改 `GEO`、`COUNT`、`pose()`。
 - 圖集 `makeAtlas()` 係 2048×2048，差唔多滿；超出會 throw `atlas full`。
 - 統計：`stats.js` 嘅 `track()` 送去 `worker/`（Cloudflare Worker + D1，睇 `worker/README.md`），淨係正式網站先送；本機試要網址加 `?stats`。Web Analytics 都喺 `stats.js` 載入。加新事件要同時改 `worker/src/index.js` 嘅 `EVENTS`；加新主角或者貓，統計頁嘅 `WORDS` 加個名。
-- 每日挑戰（難度 `daily` = 普通嘅街同設定）：`newGame()` 每一步用 `seeded(日期 + 步驟名)` 換走 `Math.random`，所以人人同一條路。改 `newCat`、`pickStart`、`fish.place`、`dogs.place`、`talk.place` 入面用隨機數嘅次數，當日條路就會變，最好午夜（香港時間）前後先上載。排行榜喺 `board.js` 同 `worker/` 嘅 `/lb`。
+- 排行榜：`board.js` 同 `worker/` 嘅 `/lb`，簡單、普通、困難各一個，分本週同歷來，每人每個難度留最快一次。每局見到地圖時 `lbStart()`，返到屋企時 `lbResult()` 送結果畫面嘅時間；伺服器會對返由開始到而家嘅時間。加難度要同時改 `worker/src/index.js` 嘅 `LEVELS`（最快可信時間、時限）。
 
 ## 除錯
 網址加 `?debug`：自動循環會停，用 `__g.step(秒)` 同 `__g.render()` 逐格行。`__g.cat`、`__g.people`、`__g.setState('play')` 都可以直接用。

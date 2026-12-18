@@ -1,6 +1,6 @@
-# worker/ — play stats and daily leaderboard (Cloudflare Worker + D1)
+# worker/ — play stats and leaderboard (Cloudflare Worker + D1)
 
-The game itself stays on GitHub Pages. Only the stats and the daily leaderboard run on Cloudflare: a Worker
+The game itself stays on GitHub Pages. Only the stats and the leaderboard run on Cloudflare: a Worker
 (`src/index.js`) with a D1 (SQLite) database. Visits, pages and referrers come from
 Cloudflare Web Analytics, which the game loads only on the public site (`src/stats.js`).
 
@@ -28,20 +28,20 @@ No IP addresses or other personal data are stored. Free plan limits (100,000 req
 | `src/badwords.js` | Name filter (zh / ja / en swear words, slurs, links) |
 | `.dev.vars` | Local-only secrets (git-ignored): `STATS_KEY="local-stats"` and `TAG_SALT="local-dev"` on two lines |
 
-## Daily challenge leaderboard
-- **Same route for everyone**: the game picks the cat, start, fish, dogs and talk results from the date
-  (Hong Kong time), in `newGame()` in `../src/main.js`. Normal difficulty, 10-minute limit.
-- **First game only**: `POST /lb/start` when the map is shown. The first start of the day is ranked;
-  later ones are practice. Quitting or running out of time uses up the day's try.
-- **Time**: the game time on the result screen. The server refuses times under 30 seconds, over 10 minutes,
-  or longer than the time since `/lb/start` allows.
+## Leaderboard
+- **One per level** (easy, normal, hard), each with **this week** (from Monday, Hong Kong time) and **all time**.
+  Each player keeps their fastest time per level.
+- **Time**: the game time on the result screen. `POST /lb/start` when the map is shown notes the time on the
+  server; a result cannot claim more time than has passed since then, or less than a believable game
+  (`LEVELS` in `src/index.js`: 15 / 25 / 45 seconds), or more than the level's time limit.
 - **Names**: 1–12 characters, no `#`, filtered by `src/badwords.js` (copied from gamechizu). The 4-character
   tag after the name comes from the player ID and the secret `TAG_SALT`, so nobody can copy someone's tag.
-- **Board**: today's and yesterday's top 50, in the game (trophy button).
+- **Board**: the top 50, in the game (trophy button on the title and result screens).
+- The tables `runs` and `daily` are left from the first version (a daily challenge) and are no longer used.
 
 ## Deleting a name
 Open the stats page, type `STATS_KEY`, then under 刪除排行榜上嘅名 type the 4 characters after the name
-(and a day, or leave it empty for every day).
+(and a level, or leave it as 全部難度 for every level).
 
 ## Setup (once)
 ```sh
@@ -54,7 +54,7 @@ Create `.dev.vars` with the two lines shown in the table above.
 ## Testing locally
 ```sh
 npm run dev        # Worker on http://localhost:8787 (local database, nothing goes to Cloudflare)
-npm test           # in a second terminal (about 35 seconds)
+npm test           # in a second terminal (about 50 seconds)
 ```
 To send from the game too, run `npm run dev` in the project folder and open the game with `?stats`,
 e.g. `http://localhost:5173/?stats`. See the numbers at `http://localhost:8787/stats`.
@@ -70,7 +70,7 @@ e.g. `http://localhost:5173/?stats`. See the numbers at `http://localhost:8787/s
 6. Commit and push: the game starts sending once GitHub Pages has the new build.
 
 ## Adding the leaderboard (after the stats were already live)
-1. `npm run db:remote`: adds the two new tables (the stats table is left as it is).
+1. `npm run db:remote`: adds the leaderboard tables (the stats table is left as it is).
 2. `npx wrangler secret put TAG_SALT`: type a long random text. Do not change it later, or every tag changes.
 3. `npm run deploy`, then commit and push the game.
 
