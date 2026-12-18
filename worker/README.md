@@ -37,7 +37,6 @@ No IP addresses or other personal data are stored. Free plan limits (100,000 req
 - **Names**: 1–12 characters, no `#`, filtered by `src/badwords.js` (copied from gamechizu). The 4-character
   tag after the name comes from the player ID and the secret `TAG_SALT`, so nobody can copy someone's tag.
 - **Board**: the top 50, in the game (trophy button on the title and result screens).
-- The tables `runs` and `daily` are left from the first version (a daily challenge) and are no longer used.
 
 ## Deleting a name
 Open the stats page, type `STATS_KEY`, then under 刪除排行榜上嘅名 type the 4 characters after the name

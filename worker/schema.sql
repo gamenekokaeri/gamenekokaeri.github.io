@@ -27,7 +27,6 @@ CREATE TABLE IF NOT EXISTS events (
 CREATE INDEX IF NOT EXISTS events_day ON events (day, ev);
 
 -- Leaderboard: one per level (easy, normal, hard), this week and all time. Each player keeps their best time.
--- (The tables runs and daily from the first version, a daily challenge, are no longer used.)
 CREATE TABLE IF NOT EXISTS games (
   token      TEXT PRIMARY KEY,
   player     TEXT NOT NULL,

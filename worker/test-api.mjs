@@ -81,6 +81,7 @@ for (const [b, what] of [[week, 'week'], [all, 'all time']]) {
   ok(i1 >= 0 && i1 < i2 && i2 < i3 && !('player' in b.rows[0]), 'board order, ' + what);
 }
 ok(all.rows.find(r => r.tag === f1.best.tag).name === 'Mimi', 'the name follows the latest one');
+ok(all.rows.some(r => r.name === 'Mimi' && r.hits === 1 && r.fish === 4), 'hits and fish of the best game');
 ok(easy.rows.some(r => r.tag === f1.best.tag && r.secs === 20) && !easy.rows.some(r => r.name === 'Tama'), 'easy board');
 ok((await get('level=daily')).error === 'level' && (await get('level=easy&period=day')).error === 'period', 'bad board');
 const del = (body) => fetch(API + '/stats/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());

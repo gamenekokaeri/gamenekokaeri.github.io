@@ -7,7 +7,7 @@
 // Leaderboard, one per level, this week and all time (bodies are JSON sent as text/plain, so no CORS preflight):
 //   POST /lb/start   {player, level}                          -> {token}   when a game starts (map shown)
 //   POST /lb/finish  {token, player, name, secs, hits, fish}  -> {level, secs, improved, best: {name, tag, secs}, week: {rank, total}, all: {rank, total}}
-//   GET  /lb?level=easy|normal|hard&period=week|all[&limit=50] -> {level, period, rows: [{name, tag, secs, hits}]}
+//   GET  /lb?level=easy|normal|hard&period=week|all[&limit=50] -> {level, period, rows: [{name, tag, secs, hits, fish}]}
 // Errors come back as {error: "<code>"} with status 400 (401 for a wrong key, 404 for unknown paths).
 import { badName } from './badwords.js';
 
@@ -183,9 +183,9 @@ async function board(url, env) {
   if (period !== 'week' && period !== 'all') return { error: 'period' };
   const limit = Math.min(Math.max(parseInt(url.searchParams.get('limit'), 10) || 50, 1), 100);
   const { results } = await (period === 'week'
-    ? env.DB.prepare('SELECT name, tag, ms, hits FROM week_best WHERE level = ?1 AND week = ?2 ORDER BY ms ASC, created_at ASC LIMIT ?3').bind(level, mondayOf(Date.now()), limit)
-    : env.DB.prepare('SELECT name, tag, ms, hits FROM best WHERE level = ?1 ORDER BY ms ASC, created_at ASC LIMIT ?2').bind(level, limit)).all();
-  return { level, period, rows: results.map(r => ({ name: r.name, tag: r.tag, secs: r.ms / 1000, hits: r.hits })) };
+    ? env.DB.prepare('SELECT name, tag, ms, hits, fish FROM week_best WHERE level = ?1 AND week = ?2 ORDER BY ms ASC, created_at ASC LIMIT ?3').bind(level, mondayOf(Date.now()), limit)
+    : env.DB.prepare('SELECT name, tag, ms, hits, fish FROM best WHERE level = ?1 ORDER BY ms ASC, created_at ASC LIMIT ?2').bind(level, limit)).all();
+  return { level, period, rows: results.map(r => ({ name: r.name, tag: r.tag, secs: r.ms / 1000, hits: r.hits, fish: r.fish })) };
 }
 
 // remove a name from the boards by its tag (every level, or one); for the site owner only (STATS_KEY)
