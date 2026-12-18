@@ -2,6 +2,9 @@
 name = "neko-api"
 main = "src/index.js"
 compatibility_date = "2025-06-01"
+# the address neko-api.nekokaeri.workers.dev on; no extra preview address for each upload
+workers_dev = true
+preview_urls = false
 
 [vars]
 # pages allowed to send stats from a browser: the public site and local testing (vite dev, vite preview, and the preview pane on 5199)
