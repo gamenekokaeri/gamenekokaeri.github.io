@@ -135,7 +135,7 @@ function catShape() {
   return { body: sculpt(catBody, [-.135, -.012, -.17], [.135, .39, .155], .0064, '#ffffff'), head: sculpt(catHead, [-.104, -.074, -.084], [.104, .092, .094], .0037, '#ffffff'), ear: sculpt(catEar, [-.042, -.018, -.026], [.042, .07, .03], .0038, '#ffffff'), tail };
 }
 const tailColor = (c) => (x, y, z, i) => { const t = Math.floor(i / 15) / 56; tmp.copy(c.base).lerp(c.dark, c.point ? ss(.0, .3, t) * .95 : stripe(t * 52, .1) * .85 * c.str); if (c.patch) tmp.lerp(c.patch[0], ss(.08, .12, t)).lerp(c.patch[1], ss(.5, .54, t)); else if (!c.point) tmp.lerp(c.pale, ss(.86, .9, t)); return tmp; };
-function eyeTex() { // 動畫眼：粗黑眼線、藍色虹膜、大黑瞳孔、兩粒圓反光
+function eyeTex() { // 動畫眼：藍色虹膜、大黑瞳孔、兩粒圓反光（冇粗上眼線）
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
   x.fillStyle = '#17120f'; x.fillRect(0, 0, 128, 128); // 眼線底色
   const ir = x.createRadialGradient(64, 74, 10, 64, 64, 57);
@@ -146,7 +146,6 @@ function eyeTex() { // 動畫眼：粗黑眼線、藍色虹膜、大黑瞳孔、
   const lo = x.createLinearGradient(0, 74, 0, 120); lo.addColorStop(0, 'rgba(190,230,255,0)'); lo.addColorStop(1, 'rgba(190,230,255,.55)');
   x.fillStyle = lo; x.fillRect(20, 74, 88, 50); x.restore();
   x.fillStyle = '#0d0b0a'; x.beginPath(); x.ellipse(64, 62, 30, 35, 0, 0, 7); x.fill(); // 大瞳孔
-  x.fillStyle = '#17120f'; x.beginPath(); x.ellipse(64, 2, 64, 30, 0, 0, 7); x.fill(); // 上眼線加粗
   x.fillStyle = '#fff'; x.beginPath(); x.arc(43, 38, 19, 0, 7); x.fill(); // 大反光（左上）
   x.beginPath(); x.arc(91, 92, 9, 0, 7); x.fill(); // 細反光（右下）
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
